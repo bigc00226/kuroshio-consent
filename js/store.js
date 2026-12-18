@@ -29,6 +29,11 @@
       adult: person('鄭凱文', 'CHENG KAI-WEN', birthFor(29, '05-25'), { ...fly, anx: ['ear'], future: ['adv'] }),
       senior: person('許文正', 'HSU WEN-CHENG', birthFor(52, '06-21'), { ...fly, emName: '許家豪', emRel: '子' }),
       minor: person('許安琪', 'HSU AN-CHI', birthFor(16, '02-08'), { ...fly, emName: '許文正', emRel: '父', anx: ['ear', 'nervous'] }),
+      // 年齢の判定を確かめるための見本（12/18 の作業報告のページから開きます）
+      age8: person('陳小安', 'CHEN HSIAO-AN', birthFor(8, '04-12'), { ...fly, emName: '陳志明', emRel: '父' }),
+      age10: person('陳小宇', 'CHEN HSIAO-YU', birthFor(10, '04-12'), { ...fly, emName: '陳志明', emRel: '父' }),
+      age55: person('王建國', 'WANG CHIEN-KUO', birthFor(55, '03-15'), { ...fly, emName: '王美華', emRel: '妻' }),
+      age60: person('李美玲', 'LEE MEI-LING', birthFor(60, '03-15'), { ...fly, emName: '李志豪', emRel: '子' }),
     };
   }
 

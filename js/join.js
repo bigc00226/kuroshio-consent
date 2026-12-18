@@ -14,6 +14,9 @@
   const age = () => Store.ageAt(S.p.birth, S.b.date);
   const minor = () => age() !== null && age() < Store.MINOR;
   const senior = () => age() !== null && age() >= Store.SENIOR;
+  // 年齢とメニューの判定（rules.js）。参加できない年齢、51〜59歳の診断書もここで決まります
+  const ass = () => Rules.assess({ birth: S.p.birth, date: S.b.date, course: S.b.course });
+  const ngText = r => t({ tooYoung: 'ngTooYoung', snorkelOnly: 'ngSnorkelOnly', tooOld: 'ngTooOld' }[r]);
   const steps = () => ['profile', 'health', 'sign', ...(minor() ? [] : ['medical']), 'safety', 'liability', ...(minor() ? ['guardian'] : []), 'review'];
   const stepName = k => ({ profile: t('sProfile'), health: t('sHealth'), sign: t('sSign'), guardian: t('sGuardian'), review: t('sReview') }[k] || CONTENT[k].title);
 
@@ -44,7 +47,13 @@
     const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i));
     return `<fieldset class="f" data-f="birth"><legend>${esc(t('birth'))}</legend><div class="birth">${sel(0, seq(91, i => Y - 5 - i), y)}${sel(1, seq(12, i => i + 1), m)}${sel(2, seq(31, i => i + 1), d)}</div><div id="agebox">${ageNote()}</div></fieldset>`;
   }
-  const ageNote = () => (age() === null ? '' : `<p class="agenote ${minor() || senior() ? 'on' : ''}"><b>${esc(t('ageNow', { a: age() }))}</b>${minor() ? `<span>${esc(t('minorNote'))}</span>` : senior() ? `<span>${esc(t('seniorNote'))}</span>` : ''}</p>`);
+  function ageNote() {
+    if (age() === null) return '';
+    const a = ass(), head = `<b>${esc(t('ageNow', { a: age() }))}</b>`;
+    if (!a.ok) return `<p class="agenote ng" role="alert">${head}<span>${esc(ngText(a.reason))}${esc(t('ngContact'))}</span></p>`;
+    const notes = [minor() && 'minorNote', senior() && 'seniorNote', a.certByAge && 'certAgeNote'].filter(Boolean);
+    return `<p class="agenote ${notes.length ? 'on' : ''}">${head}${notes.map(k => `<span>${esc(t(k))}</span>`).join('')}</p>`;
+  }
 
   function profile() {
     const has = S.p.org && S.p.org !== 'none';
@@ -68,7 +77,7 @@
   function health() {
     const M = CONTENT.medical, ja = I18N.lang === 'ja', gl = s => (ja ? `<small>${esc(s)}</small>` : '');
     S.q[1] = senior(); // 2番（45歳）は生年月日から決まります
-    const n = left(), rs = Store.reasons(S.q.map(Boolean), Object.fromEntries(Object.entries(S.box).map(([k, a]) => [k, a.map(Boolean)])));
+    const n = left(), rs = Store.reasons(S.q.map(Boolean), Object.fromEntries(Object.entries(S.box).map(([k, a]) => [k, a.map(Boolean)])), ass().certByAge);
     return `<p class="note">${esc(t('official'))}</p><details class="intro"><summary>${esc(t('intro'))}</summary><p>${esc(M.intro)}</p></details><p><b>${esc(M.women)}</b></p>
       <ol class="qs">${M.questions.map((x, i) => `<li data-f="q${i}"><p>${esc(x.t)}${gl(x.ja)}</p>${yn(`data-q="${i}"`, S.q[i], i === 1)}${i === 1 ? `<p class="auto">${esc(t('autoAge', { a: age() }))}</p>` : ''}
         ${x.to && S.q[i] ? `<div class="box"><h3>${esc(M.boxes[x.to].t)}</h3><ul>${M.boxes[x.to].items.map((it, j) => `<li data-f="${x.to}${j}"><p>${esc(it[0])}${gl(it[1])}</p>${yn(`data-b="${x.to}" data-j="${j}"`, S.box[x.to][j])}</li>`).join('')}</ul></div>` : ''}</li>`).join('')}</ol>
@@ -86,7 +95,7 @@
       ${S.g.mode === 'remote' ? `<p class="sample">${esc(t('gRemoteLead'))}</p>` : ''}${S.g.mode === 'here' ? UI.guardianForm(S.p, { q: S.q.map(Boolean), box: S.box }, S.g, inst()) : ''}`;
   }
   function review() {
-    const rs = Store.reasons(S.q.map(Boolean), S.box), rows = [[t('name'), `${S.p.name}　${S.p.roma}`], [t('birth'), `${S.p.birth.replace(/-/g, '/')}（${t('ageNow', { a: age() })}）`], [t('mobile'), S.p.mobile], [t('emName'), `${S.p.emName}（${S.p.emRel}）`], [t('sHealth'), t(rs.length ? 'needDoctor' : 'okDoctor')]];
+    const rs = Store.reasons(S.q.map(Boolean), S.box, ass().certByAge), rows = [[t('name'), `${S.p.name}　${S.p.roma}`], [t('birth'), `${S.p.birth.replace(/-/g, '/')}（${t('ageNow', { a: age() })}）`], [t('mobile'), S.p.mobile], [t('emName'), `${S.p.emName}（${S.p.emRel}）`], [t('sHealth'), t(rs.length ? 'needDoctor' : 'okDoctor')]];
     if (minor()) rows.push([t('sGuardian'), S.g.mode === 'here' ? `${S.g.name}（${S.g.rel}）` : t('gRemote')]);
     return `<p>${esc(t('reviewLead'))}</p><dl class="sum">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <h2>${esc(t('signedDocs'))}</h2><ul class="signed"><li>${esc(t('shopTitle'))}<em>${UI.stamp(S.signed.shop)}</em></li>${['medical', 'safety', 'liability'].filter(k => S.signed[k]).map(k => `<li>${esc(CONTENT[k].title)}<em>${UI.stamp(S.signed[k])}</em></li>`).join('')}</ul>`;
@@ -127,7 +136,7 @@
     if (k === 'profile') {
       ['name', 'roma', 'address', 'mobile', 'emName', 'emRel'].forEach(f => { if (!S.p[f].trim()) bad.push(f); });
       const d = S.p.birth.split('-').map(Number), x = new Date(Date.UTC(d[0], d[1] - 1, d[2]));
-      if (age() === null || x.getUTCDate() !== d[2]) bad.push('birth');
+      if (age() === null || x.getUTCDate() !== d[2] || !ass().ok) bad.push('birth');
       ['health', 'org'].forEach(f => { if (!S.p[f]) bad.push(f); });
       if (!S.signed.shop) bad.push('shop');
     }
@@ -146,7 +155,7 @@
     S.p.name = S.p.name.trim();
     m.entry = { p: S.p, q, box, sig: S.sig, lang: I18N.lang, submittedAt: at, signed: S.signed,
       guardian: minor() ? { mode: S.g.mode, name: S.g.name, rel: S.g.rel, sig: S.g.sig, signedAt: S.g.mode === 'here' ? at : null } : null,
-      cert: Store.reasons(q, box).length ? { status: 'waiting' } : null };
+      cert: Rules.assess({ birth: S.p.birth, date: S.b.date, course: S.b.course, q, box }).doctor ? { status: 'waiting' } : null };
     Store.save(db); addMine(m.id);
     try { localStorage.removeItem(draftKey()); } catch (e) { /* 下書きなし */ }
     open(m);
@@ -164,7 +173,7 @@
     else if (d.sign) { if (!S.sig) { S.step = steps().indexOf('sign'); render(); UI.toast(t('errSign')); return; } S.signed[d.sign] = UI.now(); saveDraft(); render(true); }
     else if (d.gmode) { S.g.mode = d.gmode; if (d.gmode === 'here' && !S.g.name) { S.g.name = S.p.emName; S.g.rel = S.p.emRel; } saveDraft(); render(true); }
     else if (d.act === 'back') { if (S.step) { S.step--; saveDraft(); render(); } else { S.view = 'top'; render(); } }
-    else if (d.act === 'next') { const k = steps()[S.step], bad = errors(k); if (bad.length) return UI.showErrors(bad, k === 'sign' ? t('errSign') : bad[0].startsWith('sign-') ? t('errAgree') : ''); if (k === 'review') submit(); else { S.step++; saveDraft(); render(); } }
+    else if (d.act === 'next') { const k = steps()[S.step], bad = errors(k); if (bad.length) return UI.showErrors(bad, k === 'sign' ? t('errSign') : bad[0].startsWith('sign-') ? t('errAgree') : k === 'profile' && age() !== null && !ass().ok ? ngText(ass().reason) : ''); if (k === 'review') submit(); else { S.step++; saveDraft(); render(); } }
     else if (d.act === 'start') start(false);
     else if (d.act === 'resume') start(true);
     else if (d.act === 'top') { S.view = 'top'; render(); }

@@ -1,7 +1,7 @@
 // データと判定ルール。デモではこの端末のブラウザ内だけに保存します。
 (() => {
   const KEY = 'kuroshio-consent-demo-v2';
-  const MINOR = 18, SENIOR = 45;
+  const MINOR = Rules.MINOR, SENIOR = Rules.SENIOR; // ルールは rules.js にまとめています
   const COURSES = {
     trial: ['體驗潛水', '体验潜水', '体験ダイビング'],
     fun: ['水肺潛水', '水肺潜水', 'ファンダイビング'],
@@ -14,10 +14,7 @@
   const addDays = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   const diffDays = (a, b) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(b + 'T12:00:00Z')) / 864e5);
   const birthFor = (age, md = '04-12') => { const t = today(); const y = +t.slice(0, 4) - age - (t.slice(5) < md ? 1 : 0); return `${y}-${md}`; };
-  const ageAt = (birth, date) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(birth || '') || !date) return null;
-    return +date.slice(0, 4) - +birth.slice(0, 4) - (date.slice(5) < birth.slice(5) ? 1 : 0);
-  };
+  const ageAt = Rules.ageAt;
 
   const blankBoxes = v => Object.fromEntries(Object.entries(CONTENT.medical.boxes).map(([k, b]) => [k, b.items.map(() => v)]));
   const blankProfile = () => ({ name: '', roma: '', birth: '', blood: '', postal: '', address: '', tel: '', mobile: '', email: '', emName: '', emRel: '', health: '',
@@ -93,8 +90,9 @@
   const member = (b, id) => (b && b.members.find(m => m.id === id)) || null;
 
   // 医師の診断が必要になる回答だけを取り出します（用紙の＊印）
-  function reasons(q, box) {
+  function reasons(q, box, byAge) {
     const out = [];
+    if (byAge) out.push({ code: '年齢', t: '51～59 歲', ja: '51〜59歳（全メニューで診断書が必要）' });
     CONTENT.medical.questions.forEach((x, i) => {
       if (!q[i]) return;
       if (x.doctor) out.push({ code: `問${i + 1}`, t: x.t, ja: x.ja });
@@ -107,9 +105,9 @@
   function check(m, b) {
     const e = m.entry;
     if (!e) return { submitted: false, todo: ['none'], done: false, reasons: [] };
-    const age = ageAt(e.p.birth, b.date);
-    const r = { submitted: true, age, minor: age !== null && age < MINOR, senior: age !== null && age >= SENIOR, reasons: reasons(e.q, e.box), todo: [], bad: e.p.health === 'bad' };
-    r.doctor = r.reasons.length > 0;
+    const a = Rules.assess({ birth: e.p.birth, date: b.date, course: b.course, q: e.q, box: e.box });
+    const r = { submitted: true, age: a.age, ok: a.ok, minor: a.minor, senior: a.senior, reasons: reasons(e.q, e.box, a.certByAge), todo: [], bad: e.p.health === 'bad' };
+    r.doctor = a.doctor; // 病歴に加えて、51〜59歳は回答にかかわらず診断書が必要
     r.cert = r.doctor ? (e.cert && e.cert.status) || 'waiting' : null;
     if (r.minor && !(e.guardian && e.guardian.signedAt)) r.todo.push('guardian');
     if (r.cert && r.cert !== 'ok') r.todo.push(r.cert === 'waiting' ? 'cert' : r.cert);

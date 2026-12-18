@@ -116,11 +116,11 @@
     <div class="f"><label for="n-course">コース</label><select id="n-course">${Object.entries(Store.COURSES).map(([k, v]) => `<option value="${k}">${v[J]}</option>`).join('')}</select></div><button class="btn">登録する</button></form>`;
   const set = () => `<h1>設定</h1><form id="setform" class="card"><div class="f"><label for="s-inst">書類に入れるインストラクターの姓</label><input id="s-inst" required maxlength="60" value="${esc(db.settings.instructors)}"><p class="note">すべての書類の「教練」の欄に、同じ内容が入ります。当日に担当が変わっても直す必要はありません。</p></div>
     <div class="f"><label for="s-line">通知を送るLINEグループ</label><input id="s-line" required maxlength="40" value="${esc(db.settings.lineGroup)}"></div><div class="f"><label for="s-mail">通知を送るメールアドレス</label><input id="s-mail" type="email" required value="${esc(db.settings.notifyTo)}"></div><button class="btn">保存する</button></form>
-    <section class="card"><h2>試作版のデータ</h2><p>記入した内容を消して、最初の見本の状態に戻します。</p><button type="button" class="btn line" data-act="reset">最初の状態に戻す</button></section>`;
+    <section class="card"><h2>確認用のデータ</h2><p>記入した内容を消して、最初の見本の状態に戻します。</p><button type="button" class="btn line" data-act="reset">最初の状態に戻す</button></section>`;
 
   function render(keep) {
     const y = scrollY; db = Store.load();
-    app.innerHTML = `<div class="demobar">試作版です。データはこの端末の中だけに保存されます。表示している予約とお客様は、すべて架空のものです。</div>
+    app.innerHTML = `<div class="demobar">確認用の画面です。サーバーとの接続前のため、データはこの端末の中だけに保存されます。表示している予約とお客様は、すべて架空のものです。</div>
       <header class="top admin"><a class="brand" href="index.html">${UI.FLAG}<span>黒潮潜水 同意書の管理</span></a></header>
       <nav class="tabs" aria-label="管理画面">${Object.entries(TABS).map(([k, v]) => `<button type="button" data-tab="${k}" aria-current="${k === S.tab ? 'page' : 'false'}">${v}</button>`).join('')}</nav>
       <main class="admin-main">${{ list, day, notice, add, set }[S.tab]()}</main><dialog id="dlg"></dialog>`;

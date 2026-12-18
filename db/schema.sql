@@ -1,4 +1,4 @@
--- 黒潮潜水 電子同意書 データベース（MariaDB 10.5 以上 / Xserver）
+-- 黒潮潜水 電子同意書 データベース（MySQL 5.7 以上 / utf8mb4 / Xserver）
 -- 文字コードは utf8mb4（中国語の氏名、絵文字を含む）。日時はすべて日本時間で保存する。
 
 SET NAMES utf8mb4;

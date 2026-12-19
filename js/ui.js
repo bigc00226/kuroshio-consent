@@ -15,9 +15,12 @@
   const FLAG = '<svg class="flag" viewBox="0 0 36 28" aria-hidden="true"><rect width="36" height="28" rx="2" fill="#d3202f"/><path d="M0 0h9l27 20v8h-9L0 8z" fill="#fff"/></svg>';
   const LANG_LABEL = { hant: '繁體', hans: '简体', ja: '日本語' };
   function header() {
-    const bar = window.Api && Api.ON ? (Api.env === 'test' ? t('testBar') : '') : t('demo');
+    const server = window.Api && Api.ON;
+    const bar = server ? (Api.env === 'test' ? t('testBar') : '') : t('demo');
+    const name = `${FLAG}<span>${I18N.lang === 'hans' ? '黑潮潜水' : I18N.lang === 'ja' ? '黒潮潜水' : '黑潮潛水'}</span>`;
+    // サーバーにつないだ画面では、デモの入口（index.html）へは飛ばさない
     return `${bar ? `<div class="demobar">${esc(bar)}</div>` : ''}
-      <header class="top"><a class="brand" href="index.html">${FLAG}<span>${I18N.lang === 'hans' ? '黑潮潜水' : I18N.lang === 'ja' ? '黒潮潜水' : '黑潮潛水'}</span></a>
+      <header class="top">${server ? `<span class="brand">${name}</span>` : `<a class="brand" href="index.html">${name}</a>`}
       <div class="langs" role="group" aria-label="Language">${I18N.LANGS.map(l => `<button type="button" data-lang="${l}" aria-pressed="${l === I18N.lang}">${LANG_LABEL[l]}</button>`).join('')}</div></header>`;
   }
 

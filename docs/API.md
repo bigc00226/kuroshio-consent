@@ -72,16 +72,26 @@
 
 ## 定期処理（Xserver の cron）
 
-| 間隔 | ファイル | 内容 |
+cron は 5 分ごとに `_private/cron/run.sh` を呼ぶだけ（テストと本番で 1 本ずつ設定済み）。何をいつ動かすかは `run.php` が決めるので、時刻を変えるときもファイルを上げ直すだけでよい。
+
+| いつ | 処理 | 内容 |
 |---|---|---|
 | 30分ごと | `cron/rezio_sync.php` | 参加日が今日〜60日先の Rezio の予約を取り込み、変更とキャンセルを反映。新しい予約には記入用URLを送る |
 | 毎日 12:00 | `cron/notify.php` | 1週間後と翌日の予約で、未提出・診断書待ち・保護者待ちがあれば、LINE とメールで社内通知（1日1通にまとめる）。お客様への案内メールも送る |
-| 毎日 03:00 | `cron/cleanup.php` | 保存期間を過ぎた個人情報とファイルを消す。DB のバックアップ |
+| 毎日 03:00 | `cron/cleanup.php` | 保存期間（3年）を過ぎた個人情報とファイルを消す。DB のバックアップ |
+
+テスト用サイトでは、通知は開発者にだけ送る（お店の LINE グループには送らない）。
 
 ## ファイルの置き場所（Xserver）
 
+FTP はサブドメインのフォルダの中にしか入れないため、非公開のものも同じフォルダの `_private/` に置き、`.htaccess` で外から開けないようにする。
+
 ```
-/home/<アカウント>/<ドメイン>/
-  public_html/consent/        ← public/ の中身（画面）と api/
-  consent_data/               ← public_html の外。署名、PDF、診断書、設定ファイル（DB の接続情報、暗号鍵）
+/home/heichadive/heichaodive.com/public_html/<consent-test|consent>.heichaodive.com/
+  index.html, join.html, … ← 画面
+  api/                       ← 画面から呼ぶ PHP
+  _private/                  ← .htaccess で Require all denied
+    config.php               ← DB の接続情報など（リポジトリに入れない）
+    cron/run.sh, run.php     ← 定期処理
+    data/                    ← 署名、PDF、診断書
 ```

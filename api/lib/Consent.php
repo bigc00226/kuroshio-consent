@@ -1,0 +1,197 @@
+<?php
+// 予約・参加者まわりの共通処理（お客様の画面の API から使う）
+
+final class Consent
+{
+    const PROFILE_TEXT = ['name', 'roma', 'birth', 'blood', 'postal', 'address', 'tel', 'mobile', 'email', 'emName', 'emRel', 'health', 'org', 'level', 'lastDive', 'flight'];
+    const PROFILE_LIST = ['anx', 'improve', 'future'];
+    const ORGS = ['none', 'PADI', 'NAUI', 'CMAS', 'SSI', 'BSAC'];
+    const DOCS = ['shop', 'medical', 'safety', 'liability'];
+
+    public static function bookingByKey($k): ?array
+    {
+        if (!App::isKey($k)) return null;
+        $st = App::db()->prepare('SELECT * FROM bookings WHERE url_key = ?');
+        $st->execute([$k]);
+        $b = $st->fetch();
+        return $b ?: null;
+    }
+
+    public static function bookingById(int $id): ?array
+    {
+        $st = App::db()->prepare('SELECT * FROM bookings WHERE id = ?');
+        $st->execute([$id]);
+        $b = $st->fetch();
+        return $b ?: null;
+    }
+
+    public static function activeCount(int $bookingId): int
+    {
+        $st = App::db()->prepare("SELECT COUNT(*) FROM participants WHERE booking_id = ? AND status = 'active'");
+        $st->execute([$bookingId]);
+        return (int)$st->fetchColumn();
+    }
+
+    // 画面の「メニュー」。判定はスノーケルかダイビングかだけで行う
+    public static function course(array $b): string
+    {
+        return $b['menu_kind'] === 'snorkel' ? 'snorkel' : 'dive';
+    }
+
+    // 記入できる期限：参加日の翌日まで
+    public static function open(array $b): bool
+    {
+        return $b['status'] === 'active' && $b['date'] >= date('Y-m-d', strtotime('-1 day'));
+    }
+
+    public static function bookingView(array $b): array
+    {
+        return [
+            'ref' => $b['ref'],
+            'date' => $b['date'],
+            'time' => $b['time'] ? substr($b['time'], 0, 5) : '',
+            'course' => self::course($b),
+            'menu' => (string)$b['product_name'],
+            'option' => (string)$b['option_name'],
+            'pax' => (int)$b['pax'],
+            'submitted' => self::activeCount((int)$b['id']),
+            'status' => $b['status'] !== 'active' ? 'cancelled' : (self::open($b) ? 'active' : 'closed'),
+            'instructors' => App::setting('instructors'),
+            'shop' => App::setting('shop_name', '黑潮潛水'),
+            'env' => App::env(),
+        ];
+    }
+
+    public static function linkUrl(string $page, string $param, string $key): string
+    {
+        return App::baseUrl() . $page . '?' . $param . '=' . $key;
+    }
+
+    // 保護者用・診断書用リンクの期限：参加日の翌日の終わりまで
+    public static function linkExpiry(array $b): string
+    {
+        return date('Y-m-d 23:59:59', strtotime($b['date'] . ' +1 day'));
+    }
+
+    // ---- 受け取った内容の確認 ----
+    public static function cleanProfile($p): ?array
+    {
+        if (!is_array($p)) return null;
+        $out = [];
+        foreach (self::PROFILE_TEXT as $k) {
+            $v = $p[$k] ?? '';
+            if (!is_string($v)) return null;
+            $out[$k] = mb_substr(trim($v), 0, 200);
+        }
+        foreach (self::PROFILE_LIST as $k) {
+            $v = $p[$k] ?? [];
+            if (!is_array($v)) return null;
+            $out[$k] = array_values(array_slice(array_filter($v, 'is_string'), 0, 10));
+        }
+        $out['roma'] = mb_strtoupper($out['roma']);
+        foreach (['name', 'roma', 'address', 'mobile', 'emName', 'emRel'] as $k) {
+            if ($out[$k] === '') return null;
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $out['birth']) || !checkdate((int)substr($out['birth'], 5, 2), (int)substr($out['birth'], 8, 2), (int)substr($out['birth'], 0, 4))) return null;
+        if (!in_array($out['health'], ['good', 'bad'], true) || !in_array($out['org'], self::ORGS, true)) return null;
+        return $out;
+    }
+
+    public static function cleanMedical($m): ?array
+    {
+        if (!is_array($m) || !is_array($m['q'] ?? null) || count($m['q']) !== 10) return null;
+        $q = array_map(function ($v) { return $v === true || $v === 1 || $v === '1'; }, array_values($m['q']));
+        $box = [];
+        foreach (Rules::BOX_SIZE as $k => $n) {
+            $src = is_array($m['box'][$k] ?? null) ? array_values($m['box'][$k]) : [];
+            $box[$k] = [];
+            for ($i = 0; $i < $n; $i++) $box[$k][] = ($src[$i] ?? false) === true;
+        }
+        return ['q' => $q, 'box' => $box];
+    }
+
+    // 書類ごとの「同意して署名」の日時
+    public static function cleanAgreed($a, bool $minor): ?array
+    {
+        if (!is_array($a)) return null;
+        $out = [];
+        foreach (self::DOCS as $k) {
+            $v = $a[$k] ?? null;
+            if ($v === null) {
+                if ($k === 'medical' && $minor) continue; // 未成年の体調申告書は保護者が署名する
+                return null;
+            }
+            if (App::dt($v) === null) return null;
+            $out[$k] = (string)$v;
+        }
+        return $out;
+    }
+
+    // ---- 参加者の情報を画面に返す形に（保護者用・診断書用・本人の画面） ----
+    public static function participantView(array $p): array
+    {
+        $b = self::bookingById((int)$p['booking_id']);
+        $db = App::db();
+        $st = $db->prepare('SELECT * FROM signatures WHERE participant_id = ? ORDER BY id');
+        $st->execute([$p['id']]);
+        $self = null;
+        $guard = null;
+        foreach ($st->fetchAll() as $s) {
+            if ($s['role'] === 'self') $self = $s; else $guard = $s;
+        }
+        $st = $db->prepare('SELECT COUNT(*) FROM guardian_links WHERE participant_id = ?');
+        $st->execute([$p['id']]);
+        $remote = (int)$st->fetchColumn() > 0;
+        $med = json_decode($p['medical_json'], true);
+        $guardian = null;
+        if ($p['is_minor']) {
+            $guardian = ['mode' => $remote ? 'remote' : 'here', 'name' => '', 'rel' => '', 'sig' => '', 'signedAt' => null];
+            if ($guard) {
+                $guardian = ['mode' => $remote ? 'remote' : 'here', 'name' => $guard['signer_name'], 'rel' => (string)$guard['relation'],
+                    'sig' => self::imageUrl($guard['image_file']), 'signedAt' => App::iso($guard['signed_at'])];
+            } elseif ($remote) {
+                $prof = json_decode($p['profile_json'], true);
+                $guardian['name'] = (string)($prof['emName'] ?? '');
+                $guardian['rel'] = (string)($prof['emRel'] ?? '');
+            }
+        }
+        return [
+            'booking' => [
+                'ref' => $b['ref'], 'date' => $b['date'], 'time' => $b['time'] ? substr($b['time'], 0, 5) : '',
+                'course' => self::course($b), 'menu' => (string)$b['product_name'], 'option' => (string)$b['option_name'],
+            ],
+            'instructors' => App::setting('instructors'),
+            'entry' => [
+                'p' => json_decode($p['profile_json'], true),
+                'q' => $med['q'],
+                'box' => $med['box'],
+                'sig' => $self ? self::imageUrl($self['image_file']) : '',
+                'signed' => $self ? json_decode($self['agreed_json'], true) : [],
+                'submittedAt' => App::iso($p['submitted_at']),
+                'lang' => $p['lang'],
+                'guardian' => $guardian,
+                'cert' => $p['needs_cert'] ? ['status' => $p['cert_status']] : null,
+            ],
+            'guardianStatus' => $p['guardian_status'],
+            'certStatus' => $p['cert_status'],
+        ];
+    }
+
+    private static function imageUrl(string $rel): string
+    {
+        $bin = App::readFile($rel);
+        if ($bin === null) return '';
+        $mime = substr($bin, 0, 8) === "\x89PNG\r\n\x1a\n" ? 'image/png' : 'image/jpeg';
+        return 'data:' . $mime . ';base64,' . base64_encode($bin);
+    }
+
+    public static function participantByLink(string $table, $k): ?array
+    {
+        if (!App::isKey($k) || !in_array($table, ['guardian_links', 'cert_links'], true)) return null;
+        $st = App::db()->prepare("SELECT p.*, l.expires_at AS link_expires, l.id AS link_id" . ($table === 'guardian_links' ? ', l.used_at AS link_used' : '') .
+            " FROM $table l JOIN participants p ON p.id = l.participant_id WHERE l.url_key = ? AND p.deleted_at IS NULL");
+        $st->execute([$k]);
+        $p = $st->fetch();
+        return $p ?: null;
+    }
+}

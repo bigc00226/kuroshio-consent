@@ -1,3 +1,5 @@
 .vercel
 .DS_Store
 Thumbs.db
+_private/config.php
+_private/data/

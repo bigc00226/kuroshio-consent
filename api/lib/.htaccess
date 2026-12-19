@@ -1,0 +1,8 @@
+# このフォルダ（設定、署名、PDF、診断書）は外から開けない
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>

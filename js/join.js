@@ -3,10 +3,13 @@
   const { esc, $, $$ } = UI, { t, pick, OPT } = I18N;
   I18N.init();
   const app = $('#app'), qs = new URLSearchParams(location.search);
-  let db = Store.load();
-  const S = { b: Store.booking(db, qs.get('b')), m: null, step: 0, view: 'top' };
-  const inst = () => db.settings.instructors;
-  const draftKey = () => `kuroshio-draft-${S.b.ref}`;
+  // サーバーを使うとき（URL に予約の鍵 k があるとき）は、予約をサーバーから読み込みます
+  const K = Api.key('k');
+  let db = Api.ON ? null : Store.load();
+  let state = Api.ON ? 'loading' : 'ok', busy = false;
+  const S = { b: Api.ON ? null : Store.booking(db, qs.get('b')), m: null, step: 0, view: 'top', inst: '' };
+  const inst = () => (Api.ON ? S.inst : db.settings.instructors);
+  const draftKey = () => `kuroshio-draft-${K || S.b.ref}`;
   // 記入した本人の端末だけで内容を開けるようにします（同行者には病歴が見えません）
   const mine = () => { try { return JSON.parse(localStorage.getItem('kuroshio-mine') || '[]'); } catch (e) { return []; } };
   const addMine = id => { try { localStorage.setItem('kuroshio-mine', JSON.stringify([...new Set([...mine(), id])])); } catch (e) { /* 保存できないブラウザ */ } };
@@ -22,14 +25,29 @@
 
   const fresh = p => Object.assign(S, { step: 0, p: p || Store.blankProfile(), q: Array(10).fill(null), box: Store.blankBoxes(null), sig: '', signed: {}, g: { mode: '', name: '', rel: '', sig: '', read: {} } });
   const readDraft = () => { try { return JSON.parse(localStorage.getItem(draftKey())); } catch (e) { return null; } };
-  function open(m) { S.m = m; S.view = 'done'; render(); }
+  function open(m) { S.m = m; S.view = 'done'; render(); if (Api.ON && m.owner) refresh(m); }
+  // 保護者の署名と診断書の状態をサーバーに確かめます（離れた場所で署名・送信されていることがあるため）
+  async function refresh(m) {
+    try {
+      const r = await Api.get('status.php?o=' + m.owner), e = m.entry;
+      if (r.guardian && e.guardian) Object.assign(e.guardian, { name: r.guardian.name || e.guardian.name, rel: r.guardian.rel || e.guardian.rel, sig: r.guardian.sig || e.guardian.sig, signedAt: r.guardian.signedAt });
+      if (e.cert) e.cert.status = r.certStatus;
+      Api.addOwn(K, m);
+      if (S.m === m && S.view === 'done') render(true);
+    } catch (e) { /* 状態が取れなくても、手元の内容で表示します */ }
+  }
+  // 読み込み中・見つからない・受付終了のときの表示
+  function message() {
+    const k = { loading: 'loading', notfound: 'notFound', cancelled: 'cancelled', closed: 'closed', error: 'netErr' }[state];
+    return `<main class="wrap"><h1>${esc(t('title'))}</h1><p ${state === 'loading' ? 'class="note"' : 'class="sample"'}>${esc(t(k))}</p>${state === 'error' ? `<button type="button" class="btn wide" data-act="reload">${esc(t('retry'))}</button>` : ''}</main>`;
+  }
   function start(resume) { const d = resume && readDraft(); if (d) Object.assign(S, d); else fresh(); S.m = null; S.view = 'form'; render(); }
   const saveDraft = () => { if (S.view === 'form') try { localStorage.setItem(draftKey(), JSON.stringify({ p: S.p, q: S.q, box: S.box, sig: S.sig, signed: S.signed, g: S.g, step: S.step })); } catch (e) { /* 保存できないブラウザ */ } };
 
   // ---- 予約のページ ----  同行者には人数だけを見せ、名前や病歴は出しません
   function top() {
-    const b = S.b, n = Store.stats(b).submitted, own = b.members.filter(m => m.entry && mine().includes(m.id)), full = n >= b.members.length;
-    return `<section class="trip"><h1>${esc(t('title'))}</h1><dl><div><dt>${esc(pick(Store.COURSES[b.course]))}</dt><dd>${UI.day(b.date)} ${esc(b.time)}</dd></div><div><dt>${esc(t('refNo'))}</dt><dd>${esc(b.ref)}</dd></div></dl>
+    const b = S.b, n = Api.ON ? b.submitted : Store.stats(b).submitted, own = Api.ON ? Api.own(K) : b.members.filter(m => m.entry && mine().includes(m.id)), full = n >= b.members.length;
+    return `<section class="trip"><h1>${esc(t('title'))}</h1><dl><div><dt>${esc(UI.menu(b))}</dt><dd>${UI.day(b.date)} ${esc(b.time)}</dd></div><div><dt>${esc(t('refNo'))}</dt><dd>${esc(b.ref)}</dd></div></dl>
       <div class="seats"><ol aria-hidden="true">${b.members.map(m => `<li class="${m.entry ? 'on' : ''}">${m.entry ? '✓' : ''}</li>`).join('')}</ol><p>${esc(t('progress', { n, m: b.members.length }))}</p></div></section>
       <main class="wrap">${full ? `<p class="sample">${esc(t('full'))}</p>` : `<p>${esc(t('lead'))}</p>${readDraft() ? `<button type="button" class="btn wide" data-act="resume">${esc(t('draft'))}</button><button type="button" class="btn line wide" data-act="start">${esc(t('another'))}</button>` : `<button type="button" class="btn wide" data-act="start">${esc(t(own.length ? 'another' : 'start'))}</button>`}<button type="button" class="btn line wide" data-act="share">${esc(t('share'))}</button>`}
       ${own.length ? `<h2>${esc(t('here'))}</h2><ul class="roster">${own.map(m => `<li><button type="button" class="person" data-open="${m.id}"><b>${esc(m.entry.p.name)}</b><span>${esc(t('view'))}</span><i aria-hidden="true">›</i></button></li>`).join('')}</ul>` : ''}</main>`;
@@ -57,7 +75,7 @@
 
   function profile() {
     const has = S.p.org && S.p.org !== 'none';
-    return `<div class="sample try3"><p>${esc(t('sampleLead'))}</p><div>${[['adult', 'sAdult'], ['senior', 'sSenior'], ['minor', 'sMinor']].map(([k, l]) => `<button type="button" data-sample="${k}">${esc(t(l))}</button>`).join('')}</div></div>
+    return `${Api.ON && Api.env === 'live' ? '' : `<div class="sample try3"><p>${esc(t('sampleLead'))}</p><div>${[['adult', 'sAdult'], ['senior', 'sSenior'], ['minor', 'sMinor']].map(([k, l]) => `<button type="button" data-sample="${k}">${esc(t(l))}</button>`).join('')}</div></div>`}
       ${inp('name', { req: 1, ac: 'name' })}${inp('roma', { req: 1, cap: 1 })}${birthField()}
       ${radio('blood', [['A', 'A'], ['B', 'B'], ['O', 'O'], ['AB', 'AB'], ['?', t('unknown')]])}
       <h2>${esc(t('contact'))}</h2><div class="row">${inp('postal', { half: 1, ac: 'postal-code' })}${inp('mobile', { req: 1, half: 1, type: 'tel', ac: 'tel' })}</div>${inp('address', { req: 1, ac: 'street-address' })}
@@ -102,12 +120,14 @@
   }
 
   // ---- 送信後 ----
+  const linkG = m => (Api.ON ? m.guardianUrl || '' : UI.personalUrl('guardian.html', S.b, m));
+  const linkC = m => (Api.ON ? m.certUrl || '' : UI.personalUrl('certificate.html', S.b, m));
   function done() {
     const m = S.m, c = Store.check(m, S.b), e = m.entry;
     const wait = c.todo.includes('guardian'), cert = c.cert;
     return `<main class="wrap"><div class="donehead"><span class="stamp" aria-hidden="true">✓</span><h1>${esc(t('doneTitle'))}</h1><p>${esc(t('doneLead', { name: e.p.name }))}</p></div>
-      ${wait ? `<section class="todo"><h2>${esc(t('nextG'))}</h2><p>${esc(t('nextGLead'))}</p><button type="button" class="btn wide" data-act="copyG">${esc(t('copyG'))}</button><a class="btn line wide" href="${esc(UI.personalUrl('guardian.html', S.b, m))}">${esc(t('openGuardian'))}</a></section>` : ''}
-      ${cert === 'waiting' ? `<section class="todo"><h2>${esc(t('nextC'))}</h2><p>${esc(t('nextCLead'))}</p>${UI.medAnswers(e.q, e.box)}<button type="button" class="btn wide" data-act="medpdf">${esc(t('medPdf'))}</button><button type="button" class="btn line wide" data-act="copyC">${esc(t('copyC'))}</button><a class="btn line wide" href="${esc(UI.personalUrl('certificate.html', S.b, m))}">${esc(t('openCert'))}</a></section>` : ''}
+      ${wait ? `<section class="todo"><h2>${esc(t('nextG'))}</h2><p>${esc(t('nextGLead'))}</p><button type="button" class="btn wide" data-act="copyG">${esc(t('copyG'))}</button><a class="btn line wide" href="${esc(linkG(m))}">${esc(t('openGuardian'))}</a></section>` : ''}
+      ${cert === 'waiting' ? `<section class="todo"><h2>${esc(t('nextC'))}</h2><p>${esc(t('nextCLead'))}</p>${UI.medAnswers(e.q, e.box, c.reasons.some(x => x.code === '年齢'))}<button type="button" class="btn wide" data-act="medpdf">${esc(t('medPdf'))}</button><button type="button" class="btn line wide" data-act="copyC">${esc(t('copyC'))}</button><a class="btn line wide" href="${esc(linkC(m))}">${esc(t('openCert'))}</a></section>` : ''}
       ${cert === 'received' ? `<p class="sample">${esc(t('cDone'))}</p>` : cert === 'ok' ? `<p class="sample">${esc(t('cOk'))}</p>` : cert === 'ng' ? `<p class="sample">${esc(t('cNg'))}</p>` : ''}
       <button type="button" class="btn line wide" data-act="pdf">${esc(t('pdf'))}</button><button type="button" class="link center" data-act="top">${esc(t('backRoster'))}</button></main>`;
   }
@@ -117,14 +137,14 @@
     const k = st[S.step], body = { profile, health, sign: signStep, guardian, review }[k];
     return `<div class="steps"><div><b>${esc(stepName(k))}</b><span>${S.step + 1}／${st.length}</span></div><progress max="${st.length}" value="${S.step + 1}"></progress></div>
       <main class="wrap form">${body ? body() : docStep(k)}</main>
-      <nav class="foot"><button type="button" class="btn line" data-act="back">${esc(t('back'))}</button><button type="button" class="btn" data-act="next">${esc(t(k === 'review' ? 'submit' : 'next'))}</button></nav>`;
+      <nav class="foot"><button type="button" class="btn line" data-act="back">${esc(t('back'))}</button><button type="button" class="btn" data-act="next" ${busy ? 'disabled' : ''}>${esc(t(busy ? 'sending' : k === 'review' ? 'submit' : 'next'))}</button></nav>`;
   }
 
   let pads = {};
   function render(keep) {
     const y = scrollY, old = $('#toast'); if (old) old.classList.remove('on');
     document.title = `${t('title')}｜${CONTENT.shopName}`;
-    app.innerHTML = UI.header() + (!S.b ? lookup() : S.view === 'top' ? top() : S.view === 'done' ? done() : form());
+    app.innerHTML = UI.header() + (state !== 'ok' ? message() : !S.b ? lookup() : S.view === 'top' ? top() : S.view === 'done' ? done() : form());
     pads = {};
     if ($('#pad')) pads.pad = UI.pad($('#pad'), S.sig, v => { if (v !== S.sig) ['medical', 'safety', 'liability'].forEach(k => delete S.signed[k]); S.sig = v; saveDraft(); });
     if ($('#gpad')) pads.gpad = UI.pad($('#gpad'), S.g.sig, v => { S.g.sig = v; saveDraft(); });
@@ -146,7 +166,31 @@
     if (k === 'guardian') { if (!S.g.mode) bad.push('g-mode'); else if (S.g.mode === 'here') bad.push(...UI.guardianErrors(S.g)); }
     return bad;
   }
+  // サーバーへの提出：PDF をこの端末で作り、回答・署名と一緒に送ります。判定はサーバーでもやり直します
+  async function submitServer() {
+    if (busy) return;
+    const at = UI.now(), box = Object.fromEntries(Object.entries(S.box).map(([k, a]) => [k, a.map(Boolean)])), q = S.q.map(Boolean);
+    const p = Object.assign({}, S.p, { name: S.p.name.trim() });
+    const g = minor() ? { mode: S.g.mode, name: S.g.name, rel: S.g.rel, sig: S.g.mode === 'here' ? S.g.sig : '', signedAt: S.g.mode === 'here' ? at : null } : null;
+    const entry = { p, q, box, sig: S.sig, lang: I18N.lang, submittedAt: at, signed: S.signed, guardian: g,
+      cert: Rules.assess({ birth: p.birth, date: S.b.date, course: S.b.course, q, box }).doctor ? { status: 'waiting' } : null };
+    busy = true; render(true);
+    try {
+      const pdf = await Pdf.all({ id: 'new', entry }, S.b, inst());
+      const r = await Api.post('submit.php?k=' + K, { lang: I18N.lang, profile: p, medical: { q, box }, agreed: S.signed, sig: S.sig,
+        guardian: g && { mode: g.mode, name: g.name, rel: g.rel, read: S.g.read, sig: g.sig }, submittedAt: at }, pdf);
+      const m = { id: 'p' + r.participant, owner: r.owner, guardianUrl: r.guardianUrl || '', certUrl: r.certUrl || '', entry };
+      Api.addOwn(K, m);
+      try { localStorage.removeItem(draftKey()); } catch (e) { /* 下書きなし */ }
+      S.b.submitted = r.submitted; S.b.members.forEach((x, i) => { x.entry = i < r.submitted ? { placeholder: true } : null; });
+      busy = false; open(m);
+    } catch (e) {
+      busy = false; render(true);
+      UI.toast(e.code === 'full' ? t('full') : e.code === 'not_eligible' ? ngText(e.data.reason) : e.code === 'closed' ? t('closed') : e.code === 'cancelled' ? t('cancelled') : e.code === 'network' ? t('netErr') : t('sendErr'));
+    }
+  }
   function submit() {
+    if (Api.ON) return submitServer();
     db = Store.load(); S.b = Store.booking(db, S.b.ref);
     const at = UI.now(), box = Object.fromEntries(Object.entries(S.box).map(([k, a]) => [k, a.map(Boolean)])), q = S.q.map(Boolean);
     // 同じ方（氏名と生年月日が同じ）の再提出は、人数が増えないよう前の内容と入れ替えます
@@ -165,8 +209,10 @@
     const el = ev.target.closest('button'); if (!el) return;
     const d = el.dataset;
     if (d.lang) { I18N.set(d.lang); render(true); }
+    else if (busy) return;
     else if (d.sample) { fresh(Store.samples()[d.sample]); saveDraft(); render(); }
-    else if (d.open) open(Store.member(S.b, d.open));
+    else if (d.open) open(Api.ON ? Api.own(K).find(x => x.id === d.open) : Store.member(S.b, d.open));
+    else if (d.act === 'reload') location.reload();
     else if (d.clear) pads[d.clear].clear();
     else if (d.q) { S.q[+d.q] = d.v === '1'; saveDraft(); render(true); }
     else if (d.b) { S.box[d.b][+d.j] = d.v === '1'; saveDraft(); render(true); }
@@ -177,9 +223,9 @@
     else if (d.act === 'start') start(false);
     else if (d.act === 'resume') start(true);
     else if (d.act === 'top') { S.view = 'top'; render(); }
-    else if (d.act === 'share') UI.copy(UI.url('join.html', { b: S.b.ref }));
-    else if (d.act === 'copyG') UI.copy(UI.personalUrl('guardian.html', S.b, S.m));
-    else if (d.act === 'copyC') UI.copy(UI.personalUrl('certificate.html', S.b, S.m));
+    else if (d.act === 'share') UI.copy(Api.ON ? UI.url('join.html', { k: K }) : UI.url('join.html', { b: S.b.ref }));
+    else if (d.act === 'copyG') UI.copy(linkG(S.m));
+    else if (d.act === 'copyC') UI.copy(linkC(S.m));
     else if (d.act === 'pdf') UI.openPdf(el, () => Pdf.all(S.m, S.b, inst()));
     else if (d.act === 'medpdf') UI.openPdf(el, () => Pdf.medical(S.m, S.b, inst()));
   });
@@ -200,7 +246,19 @@
   });
 
   // 入口のページからは、見本を入れた状態で開きます
-  const sm = Store.samples()[qs.get('s')];
-  if (S.b && sm) { fresh(sm); S.view = 'form'; if (I18N.LANGS.includes(qs.get('lang'))) I18N.set(qs.get('lang')); }
-  render();
+  function begin() {
+    const sm = Store.samples()[qs.get('s')];
+    if (I18N.LANGS.includes(qs.get('lang'))) I18N.set(qs.get('lang'));
+    if (S.b && sm && !(Api.ON && Api.env === 'live')) { fresh(sm); S.view = 'form'; }
+    render();
+  }
+  async function boot() {
+    render();
+    try {
+      const d = await Api.get('booking.php?k=' + K);
+      Api.env = d.env; S.inst = d.instructors; S.b = Api.booking(d); state = d.status === 'active' ? 'ok' : d.status;
+    } catch (e) { state = e.status === 404 ? 'notfound' : 'error'; }
+    begin();
+  }
+  if (Api.ON) boot(); else begin();
 })();

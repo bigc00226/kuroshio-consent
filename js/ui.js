@@ -15,7 +15,8 @@
   const FLAG = '<svg class="flag" viewBox="0 0 36 28" aria-hidden="true"><rect width="36" height="28" rx="2" fill="#d3202f"/><path d="M0 0h9l27 20v8h-9L0 8z" fill="#fff"/></svg>';
   const LANG_LABEL = { hant: '繁體', hans: '简体', ja: '日本語' };
   function header() {
-    return `<div class="demobar">${esc(t('demo'))}</div>
+    const bar = window.Api && Api.ON ? (Api.env === 'test' ? t('testBar') : '') : t('demo');
+    return `${bar ? `<div class="demobar">${esc(bar)}</div>` : ''}
       <header class="top"><a class="brand" href="index.html">${FLAG}<span>${I18N.lang === 'hans' ? '黑潮潜水' : I18N.lang === 'ja' ? '黒潮潜水' : '黑潮潛水'}</span></a>
       <div class="langs" role="group" aria-label="Language">${I18N.LANGS.map(l => `<button type="button" data-lang="${l}" aria-pressed="${l === I18N.lang}">${LANG_LABEL[l]}</button>`).join('')}</div></header>`;
   }
@@ -59,8 +60,9 @@
     if (kind === 'medical') return `<p>${esc(CONTENT.medical.statement)}</p>`;
     return CONTENT[kind].body.map(x => typeof x === 'string' ? `<p>${fill(x)}</p>` : x.h ? `<h3>${esc(x.h)}</h3>` : x.b ? `<p><b>${esc(x.b)}</b></p>` : `<ol>${x.ol.map(i => `<li>${esc(i)}</li>`).join('')}</ol>`).join('');
   }
-  function medAnswers(q, box) {
-    const rs = Store.reasons(q, box);
+  // byAge：51〜59歳で、年齢だけで診断書が必要なとき
+  function medAnswers(q, box, byAge) {
+    const rs = Store.reasons(q, box, byAge);
     return rs.length ? `<ul class="reasons">${rs.map(r => `<li><b>${r.code}</b> ${esc(I18N.lang === 'ja' ? r.ja : r.t)}</li>`).join('')}</ul>` : `<p>${esc(t('allNo'))}</p>`;
   }
 
@@ -132,5 +134,8 @@
 
   function qr(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
 
-  window.UI = { esc, $, $$, md, day, now, stamp, FLAG, header, toast, copy, url, personalUrl, resolve, docBody, medAnswers, padHtml, pad, guardianForm, guardianErrors, showErrors, openPdf, qr };
+  // メニューの表示名。サーバーの予約は Rezio の商品名をそのまま出します
+  const menu = b => b.menu || I18N.pick(Store.COURSES[b.course] || Store.COURSES.trial);
+
+  window.UI = { menu, esc, $, $$, md, day, now, stamp, FLAG, header, toast, copy, url, personalUrl, resolve, docBody, medAnswers, padHtml, pad, guardianForm, guardianErrors, showErrors, openPdf, qr };
 })();

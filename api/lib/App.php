@@ -1,0 +1,230 @@
+<?php
+// サーバー側の共通処理：設定の読み込み、DB、JSON の返し方、ファイルの保存、初回のテーブル作成。
+// Xserver の PHP 7.4 で動くように書いている（match、?->、名前付き引数などは使わない）。
+
+final class App
+{
+    const SCHEMA_VERSION = 1;
+
+    private static $config = null;
+    private static $pdo = null;
+
+    public static function config(): array
+    {
+        if (self::$config === null) {
+            $file = PRIV . '/config.php';
+            if (!is_file($file)) throw new RuntimeException('config.php がありません');
+            self::$config = require $file;
+        }
+        return self::$config;
+    }
+
+    public static function env(): string
+    {
+        $c = self::config();
+        return ($c['env'] ?? 'test') === 'live' ? 'live' : 'test';
+    }
+
+    public static function baseUrl(): string
+    {
+        $c = self::config();
+        return rtrim((string)($c['base_url'] ?? ''), '/') . '/';
+    }
+
+    public static function db(): PDO
+    {
+        if (self::$pdo === null) {
+            $c = self::config()['db'];
+            self::$pdo = new PDO(
+                'mysql:host=' . $c['host'] . ';dbname=' . $c['name'] . ';charset=utf8mb4',
+                $c['user'],
+                $c['pass'],
+                [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES => false,
+                ]
+            );
+            self::$pdo->exec("SET time_zone = '+09:00'");
+            self::install();
+        }
+        return self::$pdo;
+    }
+
+    // 初めて動いたときにテーブルを作る。済んだら印のファイルを置き、次からは DB を見に行かない
+    private static function install(): void
+    {
+        $mark = self::dataDir() . '/.schema-v' . self::SCHEMA_VERSION;
+        if (is_file($mark)) return;
+        $db = self::$pdo;
+        $db->query("SELECT GET_LOCK('consent_install', 20)");
+        try {
+            $has = $db->query("SHOW TABLES LIKE 'bookings'")->fetchColumn();
+            if (!$has) {
+                $sql = file_get_contents(ROOT . '/db/schema.sql');
+                $sql = preg_replace('/^\s*--.*$/m', '', $sql);
+                $sql = preg_replace('/\s--[^\n]*$/m', '', $sql);
+                foreach (preg_split('/;\s*(\n|$)/', $sql) as $stmt) {
+                    if (trim($stmt) !== '') $db->exec($stmt);
+                }
+            }
+            file_put_contents($mark, date('c'));
+        } finally {
+            $db->query("SELECT RELEASE_LOCK('consent_install')");
+        }
+    }
+
+    public static function dataDir(): string
+    {
+        $dir = PRIV . '/data';
+        if (!is_dir($dir)) mkdir($dir, 0700, true);
+        return $dir;
+    }
+
+    public static function now(): string
+    {
+        return date('Y-m-d H:i:s');
+    }
+
+    public static function today(): string
+    {
+        return date('Y-m-d');
+    }
+
+    public static function key(): string
+    {
+        return bin2hex(random_bytes(16));
+    }
+
+    public static function isKey($s): bool
+    {
+        return is_string($s) && preg_match('/^[a-f0-9]{32}$/', $s) === 1;
+    }
+
+    public static function setting(string $name, string $default = ''): string
+    {
+        $st = self::db()->prepare('SELECT value FROM settings WHERE name = ?');
+        $st->execute([$name]);
+        $v = $st->fetchColumn();
+        return $v === false ? $default : (string)$v;
+    }
+
+    // ---- 返し方 ----
+    public static function json($data, int $status = 200): void
+    {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    public static function fail(string $code, int $status = 400, array $extra = []): void
+    {
+        self::json(array_merge(['error' => $code], $extra), $status);
+    }
+
+    public static function method(string ...$allowed): string
+    {
+        $m = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        if (!in_array($m, $allowed, true)) self::fail('method', 405);
+        return $m;
+    }
+
+    public static function log(string $action, ?string $target = null, ?string $detail = null): void
+    {
+        try {
+            $st = self::db()->prepare('INSERT INTO logs (action, target, detail) VALUES (?, ?, ?)');
+            $st->execute([$action, $target, $detail === null ? null : mb_substr($detail, 0, 500)]);
+        } catch (Throwable $e) {
+            self::errorLog($e);
+        }
+    }
+
+    public static function errorLog(Throwable $e): void
+    {
+        $dir = self::dataDir() . '/logs';
+        if (!is_dir($dir)) mkdir($dir, 0700, true);
+        $line = date('c') . ' ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine() . "\n";
+        file_put_contents($dir . '/error-' . date('Ym') . '.log', $line, FILE_APPEND | LOCK_EX);
+    }
+
+    // ---- 受け取ったデータ ----
+    public static function ip(): string
+    {
+        return substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+    }
+
+    public static function ua(): string
+    {
+        return mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
+    }
+
+    // multipart の data（JSON）を配列で返す
+    public static function input(): array
+    {
+        $raw = $_POST['data'] ?? null;
+        if ($raw === null) $raw = file_get_contents('php://input');
+        $d = json_decode((string)$raw, true);
+        if (!is_array($d)) self::fail('bad_json');
+        return $d;
+    }
+
+    // "data:image/png;base64,..." を中身に戻す。形式と大きさを確かめる
+    public static function dataUrl($s, array $types, int $max): ?array
+    {
+        if (!is_string($s) || !preg_match('#^data:(image/(png|jpeg));base64,([A-Za-z0-9+/=]+)$#', $s, $m)) return null;
+        if (!in_array($m[1], $types, true)) return null;
+        $bin = base64_decode($m[3], true);
+        if ($bin === false || strlen($bin) < 60 || strlen($bin) > $max) return null;
+        $isPng = substr($bin, 0, 8) === "\x89PNG\r\n\x1a\n";
+        $isJpg = substr($bin, 0, 3) === "\xff\xd8\xff";
+        if (($m[1] === 'image/png' && !$isPng) || ($m[1] === 'image/jpeg' && !$isJpg)) return null;
+        return ['mime' => $m[1], 'bin' => $bin, 'ext' => $m[1] === 'image/png' ? 'png' : 'jpg'];
+    }
+
+    // アップロードされた PDF を確かめて中身を返す
+    public static function uploadedPdf(string $field, int $max): ?string
+    {
+        $f = $_FILES[$field] ?? null;
+        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || $f['size'] > $max) return null;
+        $bin = file_get_contents($f['tmp_name']);
+        return substr($bin, 0, 5) === '%PDF-' ? $bin : null;
+    }
+
+    // ファイルを _private/data/files/年/予約ID/ に置き、files テーブル用の情報を返す
+    public static function saveFile(int $bookingId, string $bin, string $ext): array
+    {
+        $rel = 'files/' . date('Y') . '/' . $bookingId;
+        $dir = self::dataDir() . '/' . $rel;
+        if (!is_dir($dir)) mkdir($dir, 0700, true);
+        $name = self::key() . '.' . $ext;
+        if (file_put_contents($dir . '/' . $name, $bin, LOCK_EX) === false) throw new RuntimeException('ファイルを保存できません');
+        return ['path' => $rel . '/' . $name, 'bytes' => strlen($bin), 'sha256' => hash('sha256', $bin)];
+    }
+
+    public static function readFile(string $rel): ?string
+    {
+        if (strpos($rel, '..') !== false) return null;
+        $f = self::dataDir() . '/' . $rel;
+        return is_file($f) ? file_get_contents($f) : null;
+    }
+
+    public static function addFile(int $participantId, string $kind, array $saved, string $mime): void
+    {
+        $st = self::db()->prepare('INSERT INTO files (participant_id, kind, path, mime, bytes, sha256) VALUES (?, ?, ?, ?, ?, ?)');
+        $st->execute([$participantId, $kind, $saved['path'], $mime, $saved['bytes'], $saved['sha256']]);
+    }
+
+    public static function iso(?string $dt): ?string
+    {
+        return $dt ? str_replace(' ', 'T', $dt) . '+09:00' : null;
+    }
+
+    // 画面から来た '2026-12-19T10:00:00+09:00' を DB の DATETIME に
+    public static function dt($s): ?string
+    {
+        if (!is_string($s) || !preg_match('/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/', $s, $m)) return null;
+        return $m[1] . ' ' . $m[2];
+    }
+}

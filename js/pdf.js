@@ -94,8 +94,9 @@
     await text(doc, g2, full, [92, 19, 388, 38], { size: 10.5 }); await text(doc, g2, dmy(p.birth), [420, 19, 558, 38], { size: 10 });
     open.forEach(k => e.box[k].forEach((v, j) => tick(g2, [v ? 536 : 568.8, BOX_Y[k][j]])));
     await text(doc, g3, full, [92, 95, 388, 114], { size: 10.5 }); await text(doc, g3, dmy(p.birth), [421, 95, 558, 114], { size: 10 });
-    // 紙と同じく、必要なページだけを残します
-    return Store.reasons(e.q, e.box).length ? [0, 1, 2] : open.length ? [0, 1] : [0];
+    // 紙と同じく、必要なページだけを残します（51〜59歳は年齢だけでも医師用のページが必要）
+    const byAge = Rules.assess({ birth: p.birth, date: b.date, course: b.course }).certByAge;
+    return Store.reasons(e.q, e.box, byAge).length ? [0, 1, 2] : open.length ? [0, 1] : [0];
   }
 
   async function safety(doc, { p, e, minor }) {

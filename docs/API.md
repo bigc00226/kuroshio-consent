@@ -2,7 +2,7 @@
 
 画面（public/js）とサーバー（api/）のつなぎ目です。2人で別々に作るので、ここを変えるときは必ず両方に知らせること。
 
-- 置き場所：`https://<ドメイン>/consent/api/...`（PHP、Xserver）
+- 置き場所：`https://consent.heichaodive.com/api/...`（テストは consent-test）（PHP、Xserver）
 - 形式：JSON（`Content-Type: application/json; charset=utf-8`）。ファイルの送信だけ `multipart/form-data`
 - 失敗したとき：HTTP 4xx/5xx と `{"error": "コード", "message": "説明"}`
 - 日時：`2026-12-24T08:30:00+09:00`、日付：`2026-12-24`
@@ -10,51 +10,69 @@
 
 ## お客様の画面（ログインなし。URL の鍵で区別）
 
+鍵はすべて 32 桁の16進数。画面は URL に `k` / `g` / `c` があるとサーバーにつなぎ（`js/api.js`）、ないときは今までどおりのデモ（localStorage）で動く。
+
 | メソッド | パス | 用途 |
 |---|---|---|
-| GET | `/api/booking.php?k={url_key}` | 予約の情報（メニュー、参加日時、人数、提出済みの人数と名前） |
+| GET | `/api/booking.php?k={url_key}` | 予約の情報（メニュー、日時、人数、提出済みの人数。**名前は返さない**） |
 | POST | `/api/submit.php?k={url_key}` | 1人分の提出（回答、署名、PDF） |
-| GET | `/api/guardian.php?k={guardian_key}` | 保護者用：子どもの名前と、署名する書類 |
-| POST | `/api/guardian.php?k={guardian_key}` | 保護者の署名 |
-| POST | `/api/cert.php?k={cert_key}` | 診断書の写真・PDF（multipart、1回に5枚まで、1枚10MBまで） |
+| GET | `/api/status.php?o={owner_key}` | 記入した本人用：保護者の署名・診断書の状態 |
+| GET | `/api/guardian.php?g={guardian_key}` | 保護者用：子どもの回答と署名する書類 |
+| POST | `/api/guardian.php?g={guardian_key}` | 保護者の署名（1回だけ） |
+| GET | `/api/cert.php?c={cert_key}` | 診断書用：医師に見せる書類 |
+| POST | `/api/cert.php?c={cert_key}` | 診断書の写真（JPEG/PNG、8MB まで） |
+| GET/POST | `/api/test.php` | **テスト環境だけ**：テスト予約を2件作る・一覧（本番では 404） |
+
+`owner_key` は提出の返り値で受け取り、その端末の localStorage（`kuroshio-own-<予約の鍵>`）に保存する。
+保護者・診断書のリンクは、参加日の翌日 23:59 まで有効。
 
 ### GET booking.php の返り値
 ```json
 {
-  "ref": "R-10241", "date": "2026-12-24", "time": "08:30",
-  "menu": "青洞 / 夢幻礁・坐船去！浮潛", "option": "青洞", "kind": "snorkel",
-  "pax": 4, "submitted": 3, "names": ["許家豪", "蔡佩玲", "林柏宇"],
-  "instructors": "（設定の値）", "shop": "黑潮潛水", "status": "active"
+  "ref": "T-1219-125111-2", "date": "2026-12-26", "time": "08:30",
+  "course": "dive", "menu": "體驗潛水", "option": "",
+  "pax": 4, "submitted": 2, "status": "active | cancelled | closed",
+  "instructors": "（設定の値）", "shop": "黑潮潛水", "env": "test | live"
 }
 ```
-キャンセル済みの予約は `status: "cancelled"` を返し、画面は記入させない。
+`cancelled` / `closed`（参加日の翌日を過ぎた）は画面で記入させない。
 
 ### POST submit.php の送り方（multipart）
 - `data`：JSON
 ```json
 {
-  "lang": "hant",
-  "profile": { "name": "許安琪", "roma": "HSU AN-CHI", "birth": "2010-02-08", "blood": "O", "address": "...", "mobile": "...", "email": "...",
-               "emName": "許文正", "emRel": "父", "health": "good", "org": "none", "level": "", "lastDive": "", "flight": "2026-12-28T13:20",
-               "anx": ["ear"], "improve": [], "future": [] },
-  "medical": { "q": [false, false, false, false, false, false, false, false, false, false], "box": { "A": [], "B": [] } },
-  "agreed": { "shop": "...+09:00", "medical": "...", "safety": "...", "liability": "..." },
-  "guardian": { "mode": "here | remote", "name": "許文正", "rel": "父", "agreed": { ... } }
+  "lang": "hant | hans | ja",
+  "profile": { "name": "...", "roma": "...", "birth": "2010-02-08", ... },
+  "medical": { "q": [false, ...], "box": { "A": [], "B": [] } },
+  "agreed": { "shop": "...", "medical": "...", "safety": "...", "liability": "..." },
+  "sig": "data:image/png;base64,...",
+  "guardian": { "mode": "here", "name": "...", "rel": "父", "read": { "medical": true, "safety": true, "liability": true }, "sig": "data:image/png;base64,..." }
 }
 ```
-- `sign`：本人の署名（PNG）
-- `guardian_sign`：保護者の署名（PNG、`mode: here` のとき）
-- `pdf`：回答と署名を入れた4書類のPDF（画面で pdf-lib で作ったもの）
+`guardian` は未成年のときだけ。`mode: "remote"` なら名前と署名は不要で、保護者用リンクを返す。
+- `pdf`：回答と署名を入れたPDF（画面で pdf-lib で作ったもの）
+
+同じ予約で「名前＋生年月日」が同じ人が出し直したときは、前の提出を `replaced` にして置き換える（人数は増えない）。
 
 ### 返り値
 ```json
-{ "ok": true, "participant": 123,
-  "assess": { "age": 16, "kind": "snorkel", "ok": true, "minor": true, "doctor": false, "reasons": [] },
-  "guardianUrl": "https://.../join.html?g=xxxx",   // mode: remote のときだけ
-  "certUrl": "https://.../join.html?c=xxxx"        // 診断書が必要なときだけ
+{ "owner": "（32桁）", "participant": 123, "submitted": 3,
+  "assess": { "age": 16, "kind": "snorkel", "minor": true, "doctor": false, "reasons": [] },
+  "guardianUrl": "https://.../guardian.html?g=...",   // mode: remote のときだけ
+  "certUrl": "https://.../certificate.html?c=..."     // 診断書が必要なときだけ
 }
 ```
-参加できない年齢（`assess.ok: false`）は HTTP 422 `{"error":"not_eligible","reason":"tooYoung|snorkelOnly|tooOld"}`。
+
+### 失敗
+| HTTP | error | 意味 |
+|---|---|---|
+| 404 | `not_found` | 鍵が違う |
+| 409 | `full` | 予約の人数に達している |
+| 409 | `closed` / `cancelled` | 期限切れ・キャンセル済み |
+| 409 | `already` | 保護者の署名・診断書がもう済んでいる |
+| 410 | `expired` | 保護者・診断書のリンクの期限切れ |
+| 422 | `not_eligible` | 参加できない年齢（`reason`: `tooYoung` / `snorkelOnly` / `tooOld`） |
+| 422 | `invalid` | 入力の不足（`field` に項目名） |
 
 ## 管理画面（スタッフのログインが必要。セッションと CSRF トークン）
 

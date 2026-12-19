@@ -51,11 +51,14 @@ CREATE TABLE participants (
   guardian_status ENUM('none','waiting','signed') NOT NULL DEFAULT 'none',
   health_bad    TINYINT(1)   NOT NULL DEFAULT 0,       -- 自社同意書の「健康状態：不良」
   anxiety       VARCHAR(200) NULL,                     -- 不安な点（当日の一覧に出す）
+  owner_key     CHAR(32)     NOT NULL,                 -- 記入した端末だけが状態（保護者・診断書）を見るための鍵
+  status        ENUM('active','replaced') NOT NULL DEFAULT 'active', -- 同じ方が出し直したら前のものは replaced
   submitted_at  DATETIME     NOT NULL,
   submit_ip     VARCHAR(45)  NULL,
   submit_ua     VARCHAR(255) NULL,
   deleted_at    DATETIME     NULL,                     -- 保存期間を過ぎて消した日時（個人情報は消す）
-  KEY ix_booking (booking_id),
+  KEY ix_booking (booking_id, status),
+  UNIQUE KEY uq_owner (owner_key),
   CONSTRAINT fk_part_booking FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -130,7 +133,8 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO settings (name, value, is_secret) VALUES
-  ('instructors',   '', 0)  -- インストラクターの姓（管理画面の設定で入力。リポジトリには書かない）,
+  -- instructors：インストラクターの姓（管理画面の設定で入力。リポジトリには書かない）
+  ('instructors',   '', 0),
   ('shop_name',     '黑潮潛水', 0),
   ('notify_emails', '', 0),
   ('line_group_id', '', 1),
@@ -138,7 +142,8 @@ INSERT INTO settings (name, value, is_secret) VALUES
   ('rezio_store',   '', 1),
   ('rezio_key',     '', 1),
   ('keep_years',    '3', 0),
-  ('mail_from',     '', 0);
+  ('mail_from',     'info@heichaodive.com', 0),
+  ('schema_version', '1', 0);
 
 -- 記録（通知の送信、管理画面での閲覧・操作）
 CREATE TABLE logs (

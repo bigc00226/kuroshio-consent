@@ -78,19 +78,29 @@
 | 422 | `not_eligible` | 参加できない年齢（`reason`: `tooYoung` / `snorkelOnly` / `tooOld`） |
 | 422 | `invalid` | 入力の不足（`field` に項目名） |
 
-## 管理画面（スタッフのログインが必要。セッションと CSRF トークン）
+## 管理画面（admin.html。スタッフのログインが必要）
 
-| メソッド | パス | 用途 |
+すべて `api/admin.php?a=…`。ログインはセッション Cookie（Secure・HttpOnly・SameSite=Strict）。
+書き換える操作（POST）は、JSON の本文とヘッダー `X-Kuroshio: 1` が必要（ほかのサイトからの送信を防ぐ）。
+最初のスタッフは `_private/config.php` の `staff`（表が空のときだけ使う。パスワードは DB にハッシュで保存）。
+同じ admin.html は、サーバーが無いところ（Vercel）では従来の見本データで動く。
+
+| a= | メソッド | 用途 |
 |---|---|---|
-| POST | `/api/admin/login.php` | ログイン（5回失敗で15分ロック） |
-| POST | `/api/admin/logout.php` | ログアウト |
-| GET | `/api/admin/bookings.php?from=&to=` | 予約一覧（「N名中M名提出」、診断書待ち、保護者待ちの数） |
-| GET | `/api/admin/booking.php?id=` | 予約の詳細と参加者 |
-| POST | `/api/admin/booking.php` | 予約の手入力・変更・キャンセル |
-| GET | `/api/admin/day.php?date=` | 当日の一覧（名前、年齢、健康状態、病歴と診断書、不安な点） |
-| GET | `/api/admin/file.php?id=` | PDF・診断書を見る（見た記録を残す） |
-| POST | `/api/admin/cert.php` | 診断書の状態を変える（received → ok） |
-| GET/POST | `/api/admin/settings.php` | インストラクター名、通知先、保存期間、Rezio の鍵、LINE の設定 |
+| `me` | GET | ログインしているか |
+| `login` / `logout` | POST | ログイン（5回まちがえると15分ロック）／ログアウト |
+| `data` | GET | 予約と提出状況（今日の3日前〜90日先）。画面の Store と同じ形 |
+| `file&p=&kind=pdf\|med\|cert\|license` | GET | 保存したファイルを見る（見た記録を残す） |
+| `cert` | POST | 診断書の状態 `{p, status: ok\|ng\|received}` |
+| `booking` / `booking_edit` | POST | 予約の手入力／変更・キャンセル |
+| `settings` | GET/POST | インストラクター名、通知先、お客様メール、LINE・Rezio の鍵（鍵は返さない。暗号化して保存） |
+| `notices` | GET | これから送る社内通知の見本 |
+| `notify_test` | POST | LINE かメールにテストの通知 |
+| `rezio_sync` | POST | Rezio の予約をいますぐ取り込む |
+| `invite` | POST | 代表者へ記入のご案内メールを（もう一度）送る |
+| `password` | POST | パスワードの変更 |
+
+LINE の Webhook は `api/line.php`（署名を確かめ、グループで「通知設定」と送られたらそのグループを通知先にする。決まった後は変わらない）。
 
 ## 定期処理（Xserver の cron）
 
@@ -98,11 +108,12 @@ cron は 5 分ごとに `_private/cron/run.sh` を呼ぶだけ（テストと本
 
 | いつ | 処理 | 内容 |
 |---|---|---|
-| 30分ごと | `cron/rezio_sync.php` | 参加日が今日〜60日先の Rezio の予約を取り込み、変更とキャンセルを反映。新しい予約には記入用URLを送る |
-| 毎日 12:00 | `cron/notify.php` | 1週間後と翌日の予約で、未提出・診断書待ち・保護者待ちがあれば、LINE とメールで社内通知（1日1通にまとめる）。お客様への案内メールも送る |
-| 毎日 03:00 | `cron/cleanup.php` | 保存期間（3年）を過ぎた個人情報とファイルを消す。DB のバックアップ |
+| 30分ごと | `Rezio::sync` | 参加日が今日〜60日先の Rezio の予約を取り込み、日時・人数・キャンセルを反映（読み取りだけ）。メニューはオプション名で判定（商品名は総称のため） |
+| 5分ごと（8:00〜21:00） | `Guest::run` | お客様へのメール：記入のご案内、参加3日前の未提出のご案内、診断書のご案内 |
+| 毎日 12:00〜18:00 に1回 | `Board::dailyNotify` | 明日と1週間後の予約の提出状況を、LINE とメールで社内通知（1日1通。予約がなければ送らない） |
+| 毎日 03:00 | `Board::cleanup` | 保存期間（設定、既定3年）を過ぎた予約を、署名・PDF・写真ごと消す |
 
-テスト用サイトでは、通知は開発者にだけ送る（お店の LINE グループには送らない）。
+テスト用サイトでは、お客様へのメールは管理画面で登録した予約にだけ送る（Rezio から入った実際のお客様には送らない）。
 
 ## ファイルの置き場所（Xserver）
 

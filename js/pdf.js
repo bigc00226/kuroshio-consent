@@ -59,12 +59,13 @@
     await T(p.blood, [392, 198, 536, 212], { size: 10 });
     await T(p.postal, [186, 214, 318, 229], { size: 9 }); await T(p.address, [142, 232, 320, 258], { size: 9.5 });
     await T(p.tel, [392, 216, 536, 238], { size: 10 }); await T(p.mobile, [394, 239, 536, 261], { size: 10 });
-    await T(p.emName, [146, 263, 318, 285], { size: 11 }); await T(p.emRel, [392, 263, 536, 285], { size: 11 });
+    await T([p.emName, p.emTel].filter(Boolean).join('　'), [146, 263, 318, 285], { size: p.emTel ? 9.5 : 11 }); await T(p.emRel, [392, 263, 536, 285], { size: 11 });
     if (SHOP.health[p.health]) ring(g, SHOP.health[p.health]);
     if (SHOP.org[p.org]) ring(g, SHOP.org[p.org], 5.6);
     if (p.org !== 'none' && SHOP.level[p.level]) ring(g, SHOP.level[p.level]);
     if (p.org !== 'none' && p.lastDive) await T(p.lastDive.replace('-', ' 年 ') + ' 月', [392, 287, 536, 309], { size: 10, align: 'center' });
-    if (p.flight) {
+    if (p.flight === 'none') await T('未定', [150, 321, 262, 333], { size: 8.5, align: 'center' });
+    else if (p.flight) {
       await T(+p.flight.slice(5, 7), [168, 321, 189, 333], { size: 8.5, align: 'right' }); await T(+p.flight.slice(8, 10), [203, 321, 221, 333], { size: 8.5, align: 'right' });
       await T(p.flight.slice(11, 16), [234, 321, 260, 333], { size: 8.5, align: 'right' });
     }
@@ -129,6 +130,17 @@
     for (const [k, v] of rows) { await T(k, y, { color: '#5b6480', r: 250 }); await T(v, y, { x: 256 }); g.drawLine({ start: { x: 60, y: 842 - y - 23 }, end: { x: 535, y: 842 - y - 23 }, thickness: 0.5, color: PDFLib.rgb(0.83, 0.86, 0.91) }); y += 28; }
   }
 
+  // ---- ライセンスカードの写真（1ページ） ----
+  async function license(out, { p, e, b }) {
+    const g = out.addPage([595, 842]), T = (s, y, o = {}) => text(out, g, s, [60, y, 540, y + 18], { size: 10.5, ...o });
+    await T('潛水執照', 60, { size: 18, weight: 700 });
+    await T(`${b.ref}　${p.name}　${p.roma}${p.level ? '　' + p.level : ''}`, 92, { color: '#5b6480' });
+    const bin = Uint8Array.from(atob(e.lic.split(',')[1]), c => c.charCodeAt(0));
+    const img = /^data:image\/png/.test(e.lic) ? await out.embedPng(bin) : await out.embedJpg(bin);
+    const s = Math.min(475 / img.width, 640 / img.height, 1);
+    g.drawImage(img, { x: 60, y: 842 - 130 - img.height * s, width: img.width * s, height: img.height * s });
+  }
+
   const FILL = { shop, medical, safety, liability };
   async function build(kinds, m, b, inst) {
     const { PDFDocument, PDFName } = PDFLib, e = m.entry, age = Store.ageAt(e.p.birth, b.date);
@@ -136,6 +148,7 @@
     const out = await PDFDocument.create(); out.setTitle(`${b.ref} ${e.p.name}`);
     for (const k of kinds) {
       if (k === 'record') { await record(out, ctx); continue; }
+      if (k === 'license') { await license(out, ctx); continue; }
       const doc = await PDFDocument.load(await file(k));
       const keep = (await FILL[k](doc, ctx)) || doc.getPageIndices();
       doc.getPages().forEach(g => g.node.delete(PDFName.of('Annots'))); // 入力欄を外し、あとから書き換えられないようにします
@@ -143,5 +156,5 @@
     }
     return out.save();
   }
-  window.Pdf = { all: (m, b, inst) => build(['shop', 'medical', 'safety', 'liability', 'record'], m, b, inst), medical: (m, b, inst) => build(['medical'], m, b, inst) };
+  window.Pdf = { all: (m, b, inst) => build(['shop', ...(m.entry.lic ? ['license'] : []), 'medical', 'safety', 'liability', 'record'], m, b, inst), medical: (m, b, inst) => build(['medical'], m, b, inst) };
 })();

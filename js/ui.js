@@ -124,7 +124,10 @@
   }
 
   // PDFを作って開きます。別タブが開けないブラウザでは、ボタンをリンクに置き換えます
-  async function openPdf(btn, make) {
+  // url があるとき（サーバーに保存済み）は、そのPDFを普通のリンクとして開きます。
+  // LINE などのアプリ内ブラウザは、端末で作ったPDF（blob:）を開けないことがあるためです
+  async function openPdf(btn, make, url) {
+    if (url) { const w = window.open(url, '_blank'); if (!w) location.href = url; return; }
     const label = btn.textContent, w = window.open('', '_blank');
     btn.disabled = true; btn.textContent = t('making');
     try {
@@ -135,10 +138,20 @@
     btn.disabled = false; btn.textContent = label;
   }
 
+  // 写真を縮めて JPEG の dataURL にします（スマホの写真は大きいため）
+  function shrinkImage(file, max = 1600, q = 0.82) {
+    return new Promise((ok, ng) => {
+      const u = URL.createObjectURL(file), i = new Image();
+      i.onload = () => { const s = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * s); c.height = Math.round(i.height * s); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', q)); };
+      i.onerror = () => { URL.revokeObjectURL(u); ng(new Error('image')); };
+      i.src = u;
+    });
+  }
+
   function qr(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
 
   // メニューの表示名。サーバーの予約は Rezio の商品名をそのまま出します
   const menu = b => b.menu || I18N.pick(Store.COURSES[b.course] || Store.COURSES.trial);
 
-  window.UI = { menu, esc, $, $$, md, day, now, stamp, FLAG, header, toast, copy, url, personalUrl, resolve, docBody, medAnswers, padHtml, pad, guardianForm, guardianErrors, showErrors, openPdf, qr };
+  window.UI = { menu, esc, $, $$, md, day, now, stamp, FLAG, header, toast, copy, url, personalUrl, resolve, docBody, medAnswers, padHtml, pad, guardianForm, guardianErrors, showErrors, openPdf, shrinkImage, qr };
 })();

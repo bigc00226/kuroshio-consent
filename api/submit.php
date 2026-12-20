@@ -46,6 +46,13 @@ if ($minor) {
 
 $pdf = App::uploadedPdf('pdf', 20000000);
 if ($pdf === null) App::fail('invalid', 422, ['field' => 'pdf']);
+$medPdf = App::uploadedPdf('pdf_med', 20000000); // 医師に見せる体調申告書（診断書が必要なときだけ届く）
+// ライセンスありの方は、カードの写真が必要
+$lic = null;
+if ($p['org'] === 'card') {
+    $lic = App::dataUrl($d['license'] ?? null, ['image/jpeg', 'image/png'], 8000000);
+    if (!$lic) App::fail('invalid', 422, ['field' => 'license']);
+}
 
 $db = App::db();
 $now = App::now();
@@ -105,6 +112,8 @@ try {
     }
 
     App::addFile($pid, 'signed_pdf', App::saveFile($bid, $pdf, 'pdf'), 'application/pdf');
+    if ($needsCert && $medPdf !== null) App::addFile($pid, 'medical_pdf', App::saveFile($bid, $medPdf, 'pdf'), 'application/pdf');
+    if ($lic) App::addFile($pid, 'license', App::saveFile($bid, $lic['bin'], $lic['ext']), $lic['mime']);
     $db->commit();
 } catch (Throwable $e) {
     if ($db->inTransaction()) $db->rollBack();

@@ -34,8 +34,9 @@
     const signedAt = UI.now(), saved = Object.assign({}, e.guardian);
     Object.assign(e.guardian, { name: g.name.trim(), rel: g.rel.trim(), sig: g.sig, signedAt });
     try {
-      const pdf = await Pdf.all(r.m, r.b, inst);
-      const res = await Api.post('guardian.php?g=' + G_KEY, { name: g.name.trim(), rel: g.rel.trim(), read: g.read, sig: g.sig }, pdf);
+      // 保護者の署名が入った新しいPDF。診断書が必要な方は、医師に見せる体調申告書も作り直します
+      const pdf = await Pdf.all(r.m, r.b, inst), med = e.cert ? await Pdf.medical(r.m, r.b, inst) : null;
+      const res = await Api.post('guardian.php?g=' + G_KEY, { name: g.name.trim(), rel: g.rel.trim(), read: g.read, sig: g.sig }, pdf, med);
       e.guardian.signedAt = res.signedAt || signedAt;
       busy = false; done = true; render(); scrollTo(0, 0);
     } catch (x) {
@@ -53,7 +54,7 @@
     if (el.dataset.lang) { I18N.set(el.dataset.lang); render(); }
     else if (busy) return;
     else if (el.dataset.clear) pad.clear();
-    else if (el.dataset.act === 'pdf') UI.openPdf(el, () => Pdf.all(r.m, r.b, inst));
+    else if (el.dataset.act === 'pdf') UI.openPdf(el, () => Pdf.all(r.m, r.b, inst), Api.ON && done && Api.pdfUrl('g', G_KEY));
     else if (el.dataset.act === 'send') {
       const bad = UI.guardianErrors(g); if (bad.length) return UI.showErrors(bad, bad[0] === 'g-sig' ? t('errSign') : '');
       if (Api.ON) return sendServer();

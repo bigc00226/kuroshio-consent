@@ -159,3 +159,5 @@ dialog{border:0;border-radius:12px;padding:22px;max-width:min(520px,calc(100vw -
 @media print{@page{size:A4;margin:12mm}.demobar,.top,.tabs,.dates,.dayhead .btn,#toast{display:none!important}.admin-main{padding:0;max-width:none}.dive{break-inside:avoid;margin-top:14px}body{font-size:12pt}.tag{border:1px solid currentColor}}
 @media(max-width:380px){.row{grid-template-columns:minmax(0,1fr)}.langs button{padding:0 6px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.f .lbl{font-weight:700;margin:0}.f .lbl+.note{margin:4px 0 0}#flight:disabled{opacity:.5}
+.cs{margin:10px 0 0}.cs img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px}.cs figcaption{color:var(--sub);font-size:13px;margin-top:4px}

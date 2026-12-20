@@ -23,7 +23,7 @@
   const steps = () => ['profile', 'health', 'sign', ...(minor() ? [] : ['medical']), 'safety', 'liability', ...(minor() ? ['guardian'] : []), 'review'];
   const stepName = k => ({ profile: t('sProfile'), health: t('sHealth'), sign: t('sSign'), guardian: t('sGuardian'), review: t('sReview') }[k] || CONTENT[k].title);
 
-  const fresh = p => Object.assign(S, { step: 0, p: p || Store.blankProfile(), q: Array(10).fill(null), box: Store.blankBoxes(null), sig: '', signed: {}, g: { mode: '', name: '', rel: '', sig: '', read: {} } });
+  const fresh = p => Object.assign(S, { step: 0, p: p || Store.blankProfile(), q: Array(10).fill(null), box: Store.blankBoxes(null), sig: '', lic: '', signed: {}, g: { mode: '', name: '', rel: '', sig: '', read: {} } });
   const readDraft = () => { try { return JSON.parse(localStorage.getItem(draftKey())); } catch (e) { return null; } };
   function open(m) { S.m = m; S.view = 'done'; render(); if (Api.ON && m.owner) refresh(m); }
   // 保護者の署名と診断書の状態をサーバーに確かめます（離れた場所で署名・送信されていることがあるため）
@@ -42,7 +42,7 @@
     return `<main class="wrap"><h1>${esc(t('title'))}</h1><p ${state === 'loading' ? 'class="note"' : 'class="sample"'}>${esc(t(k))}</p>${state === 'error' ? `<button type="button" class="btn wide" data-act="reload">${esc(t('retry'))}</button>` : ''}</main>`;
   }
   function start(resume) { const d = resume && readDraft(); if (d) Object.assign(S, d); else fresh(); S.m = null; S.view = 'form'; render(); }
-  const saveDraft = () => { if (S.view === 'form') try { localStorage.setItem(draftKey(), JSON.stringify({ p: S.p, q: S.q, box: S.box, sig: S.sig, signed: S.signed, g: S.g, step: S.step })); } catch (e) { /* 保存できないブラウザ */ } };
+  const saveDraft = () => { if (S.view === 'form') try { localStorage.setItem(draftKey(), JSON.stringify({ p: S.p, q: S.q, box: S.box, sig: S.sig, lic: S.lic, signed: S.signed, g: S.g, step: S.step })); } catch (e) { /* 保存できないブラウザ */ } };
 
   // ---- 予約のページ ----  同行者には人数だけを見せ、名前や病歴は出しません
   function top() {
@@ -74,17 +74,20 @@
   }
 
   function profile() {
-    const has = S.p.org && S.p.org !== 'none';
+    const has = S.p.org && S.p.org !== 'none', noFly = S.p.flight === 'none';
     return `${Api.ON && Api.env === 'live' ? '' : `<div class="sample try3"><p>${esc(t('sampleLead'))}</p><div>${[['adult', 'sAdult'], ['senior', 'sSenior'], ['minor', 'sMinor']].map(([k, l]) => `<button type="button" data-sample="${k}">${esc(t(l))}</button>`).join('')}</div></div>`}
       ${inp('name', { req: 1, ac: 'name' })}${inp('roma', { req: 1, cap: 1 })}${birthField()}
-      ${radio('blood', [['A', 'A'], ['B', 'B'], ['O', 'O'], ['AB', 'AB'], ['?', t('unknown')]])}
+      ${radio('blood', [['A', 'A'], ['B', 'B'], ['O', 'O'], ['AB', 'AB'], ['?', t('unknown')]], { req: 1 })}
       <h2>${esc(t('contact'))}</h2><div class="row">${inp('postal', { half: 1, ac: 'postal-code' })}${inp('mobile', { req: 1, half: 1, type: 'tel', ac: 'tel' })}</div>${inp('address', { req: 1, ac: 'street-address' })}
       <div class="row">${inp('tel', { half: 1, type: 'tel' })}${inp('email', { half: 1, type: 'email', ac: 'email' })}</div>
-      <div class="row">${inp('emName', { req: 1, half: 1 })}${inp('emRel', { req: 1, half: 1 })}</div>
+      <div class="row">${inp('emName', { req: 1, half: 1 })}${inp('emTel', { req: 1, half: 1, type: 'tel' })}</div><div class="row">${inp('emRel', { req: 1, half: 1 })}</div>
       <h2>${esc(t('diving'))}</h2>${radio('health', [['good', t('good')], ['bad', t('bad')]], { req: 1 })}
-      ${radio('org', [['none', t('none')], ...['PADI', 'NAUI', 'CMAS', 'SSI', 'BSAC'].map(x => [x, x])], { req: 1 })}
-      <div id="cert" ${has ? '' : 'hidden'}>${radio('level', ['OW', 'AOW', 'RES', 'DM'].map(x => [x, x]))}${inp('lastDive', { type: 'month' })}</div>
-      ${inp('flight', { type: 'datetime-local' })}${multi('anx')}${multi('improve')}${multi('future')}
+      ${radio('org', [['none', t('none')], ['card', t('hasCard')]], { req: 1 })}
+      <div id="cert" ${has ? '' : 'hidden'}><div class="f" data-f="lic"><p class="lbl">${esc(t('licPhoto'))}</p><p class="note">${esc(t('licLead'))}</p>
+        <div><label class="drop ${S.lic ? 'has' : ''}">${S.lic ? `<img src="${S.lic}" alt="">` : ''}<span>${esc(t(S.lic ? 'licRetake' : 'licTake'))}</span><input type="file" accept="image/*" id="licFile"></label></div></div>
+        ${radio('level', ['OW', 'AOW', 'RES', 'DM'].map(x => [x, x]))}${inp('lastDive', { type: 'month' })}</div>
+      <div class="f" data-f="flight"><label for="flight">${esc(t('flight'))}</label><input id="flight" data-k="flight" type="datetime-local" value="${noFly ? '' : esc(S.p.flight)}" ${noFly ? 'disabled' : ''}>
+        <div><label class="check"><input type="checkbox" id="flightNone" ${noFly ? 'checked' : ''}><span>${esc(t('flightNone'))}</span></label></div></div>${multi('anx')}${multi('improve')}${multi('future')}
       <h2>${esc(t('shopTitle'))}</h2><div class="doc"><p>${esc(CONTENT.shopClause)}</p></div>
       <div data-f="shop"><label class="check"><input type="checkbox" id="shopAgree" ${S.signed.shop ? 'checked' : ''}><span>${esc(t('shopAgree'))}</span></label></div>`;
   }
@@ -93,12 +96,13 @@
   const opened = () => CONTENT.medical.questions.map((x, i) => (S.q[i] && x.to ? x.to : '')).filter(Boolean);
   const left = () => S.q.filter(v => v === null).length + opened().reduce((n, k) => n + S.box[k].filter(v => v === null).length, 0);
   function health() {
-    const M = CONTENT.medical, ja = I18N.lang === 'ja', gl = s => (ja ? `<small>${esc(s)}</small>` : '');
+    // 日本語を選んだときは日本語訳を大きく出し、公式の繁体字の原文を下に小さく添えます
+    const M = CONTENT.medical, ja = I18N.lang === 'ja', two = (j, o) => (ja ? `${esc(j)}<small>${esc(t('original'))}：${esc(o)}</small>` : esc(o));
     S.q[1] = senior(); // 2番（45歳）は生年月日から決まります
     const n = left(), rs = Store.reasons(S.q.map(Boolean), Object.fromEntries(Object.entries(S.box).map(([k, a]) => [k, a.map(Boolean)])), ass().certByAge);
-    return `<p class="note">${esc(t('official'))}</p><details class="intro"><summary>${esc(t('intro'))}</summary><p>${esc(M.intro)}</p></details><p><b>${esc(M.women)}</b></p>
-      <ol class="qs">${M.questions.map((x, i) => `<li data-f="q${i}"><p>${esc(x.t)}${gl(x.ja)}</p>${yn(`data-q="${i}"`, S.q[i], i === 1)}${i === 1 ? `<p class="auto">${esc(t('autoAge', { a: age() }))}</p>` : ''}
-        ${x.to && S.q[i] ? `<div class="box"><h3>${esc(M.boxes[x.to].t)}</h3><ul>${M.boxes[x.to].items.map((it, j) => `<li data-f="${x.to}${j}"><p>${esc(it[0])}${gl(it[1])}</p>${yn(`data-b="${x.to}" data-j="${j}"`, S.box[x.to][j])}</li>`).join('')}</ul></div>` : ''}</li>`).join('')}</ol>
+    return `<p class="note">${esc(t('officialQ'))}</p><details class="intro"><summary>${esc(t('intro'))}</summary><p>${esc(ja ? M.ja.intro : M.intro)}</p></details><p><b>${esc(ja ? M.ja.women : M.women)}</b></p>
+      <ol class="qs">${M.questions.map((x, i) => `<li data-f="q${i}"><p>${two(x.jt, x.t)}</p>${yn(`data-q="${i}"`, S.q[i], i === 1)}${i === 1 ? `<p class="auto">${esc(t('autoAge', { a: age() }))}</p>` : ''}
+        ${x.to && S.q[i] ? `<div class="box"><h3>${esc(ja ? M.boxes[x.to].jt : M.boxes[x.to].t)}</h3><ul>${M.boxes[x.to].items.map((it, j) => `<li data-f="${x.to}${j}"><p>${two(it[2], it[0])}</p>${yn(`data-b="${x.to}" data-j="${j}"`, S.box[x.to][j])}</li>`).join('')}</ul></div>` : ''}</li>`).join('')}</ol>
       <div class="judge ${rs.length ? 'warn' : n ? '' : 'ok'}" role="status">${rs.length ? `<b>${esc(t('needDoctor'))}</b><span>${esc(t('needDoctorLead'))}</span>` : n ? esc(t('left', { n })) : `<b>${esc(t('okDoctor'))}</b>`}</div>${rs.length && n ? `<p class="note">${esc(t('left', { n }))}</p>` : ''}`;
   }
 
@@ -113,7 +117,7 @@
       ${S.g.mode === 'remote' ? `<p class="sample">${esc(t('gRemoteLead'))}</p>` : ''}${S.g.mode === 'here' ? UI.guardianForm(S.p, { q: S.q.map(Boolean), box: S.box }, S.g, inst()) : ''}`;
   }
   function review() {
-    const rs = Store.reasons(S.q.map(Boolean), S.box, ass().certByAge), rows = [[t('name'), `${S.p.name}　${S.p.roma}`], [t('birth'), `${S.p.birth.replace(/-/g, '/')}（${t('ageNow', { a: age() })}）`], [t('mobile'), S.p.mobile], [t('emName'), `${S.p.emName}（${S.p.emRel}）`], [t('sHealth'), t(rs.length ? 'needDoctor' : 'okDoctor')]];
+    const rs = Store.reasons(S.q.map(Boolean), S.box, ass().certByAge), rows = [[t('name'), `${S.p.name}　${S.p.roma}`], [t('birth'), `${S.p.birth.replace(/-/g, '/')}（${t('ageNow', { a: age() })}）`], [t('mobile'), S.p.mobile], [t('emergency'), `${S.p.emName}（${S.p.emRel}）　${S.p.emTel}`], [t('sHealth'), t(rs.length ? 'needDoctor' : 'okDoctor')]];
     if (minor()) rows.push([t('sGuardian'), S.g.mode === 'here' ? `${S.g.name}（${S.g.rel}）` : t('gRemote')]);
     return `<p>${esc(t('reviewLead'))}</p><dl class="sum">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <h2>${esc(t('signedDocs'))}</h2><ul class="signed"><li>${esc(t('shopTitle'))}<em>${UI.stamp(S.signed.shop)}</em></li>${['medical', 'safety', 'liability'].filter(k => S.signed[k]).map(k => `<li>${esc(CONTENT[k].title)}<em>${UI.stamp(S.signed[k])}</em></li>`).join('')}</ul>`;
@@ -127,7 +131,7 @@
     const wait = c.todo.includes('guardian'), cert = c.cert;
     return `<main class="wrap"><div class="donehead"><span class="stamp" aria-hidden="true">✓</span><h1>${esc(t('doneTitle'))}</h1><p>${esc(t('doneLead', { name: e.p.name }))}</p></div>
       ${wait ? `<section class="todo"><h2>${esc(t('nextG'))}</h2><p>${esc(t('nextGLead'))}</p><button type="button" class="btn wide" data-act="copyG">${esc(t('copyG'))}</button><a class="btn line wide" href="${esc(linkG(m))}">${esc(t('openGuardian'))}</a></section>` : ''}
-      ${cert === 'waiting' ? `<section class="todo"><h2>${esc(t('nextC'))}</h2><p>${esc(t('nextCLead'))}</p>${UI.medAnswers(e.q, e.box, c.reasons.some(x => x.code === '年齢'))}<button type="button" class="btn wide" data-act="medpdf">${esc(t('medPdf'))}</button><button type="button" class="btn line wide" data-act="copyC">${esc(t('copyC'))}</button><a class="btn line wide" href="${esc(linkC(m))}">${esc(t('openCert'))}</a></section>` : ''}
+      ${cert === 'waiting' ? `<section class="todo"><h2>${esc(t('nextC'))}</h2><p>${esc(t('nextCLead'))}</p><p class="note">${esc(t('cRule'))}</p>${UI.medAnswers(e.q, e.box, c.reasons.some(x => x.code === '年齢'))}<button type="button" class="btn wide" data-act="medpdf">${esc(t('medPdf'))}</button><button type="button" class="btn line wide" data-act="copyC">${esc(t('copyC'))}</button><a class="btn line wide" href="${esc(linkC(m))}">${esc(t('openCert'))}</a></section>` : ''}
       ${cert === 'received' ? `<p class="sample">${esc(t('cDone'))}</p>` : cert === 'ok' ? `<p class="sample">${esc(t('cOk'))}</p>` : cert === 'ng' ? `<p class="sample">${esc(t('cNg'))}</p>` : ''}
       <button type="button" class="btn line wide" data-act="pdf">${esc(t('pdf'))}</button><button type="button" class="link center" data-act="top">${esc(t('backRoster'))}</button></main>`;
   }
@@ -154,10 +158,11 @@
   function errors(k) {
     const bad = [];
     if (k === 'profile') {
-      ['name', 'roma', 'address', 'mobile', 'emName', 'emRel'].forEach(f => { if (!S.p[f].trim()) bad.push(f); });
+      ['name', 'roma', 'address', 'mobile', 'emName', 'emTel', 'emRel', 'flight'].forEach(f => { if (!(S.p[f] || '').trim()) bad.push(f); });
       const d = S.p.birth.split('-').map(Number), x = new Date(Date.UTC(d[0], d[1] - 1, d[2]));
       if (age() === null || x.getUTCDate() !== d[2] || !ass().ok) bad.push('birth');
-      ['health', 'org'].forEach(f => { if (!S.p[f]) bad.push(f); });
+      ['blood', 'health', 'org'].forEach(f => { if (!S.p[f]) bad.push(f); });
+      if (S.p.org === 'card' && !S.lic) bad.push('lic');
       if (!S.signed.shop) bad.push('shop');
     }
     if (k === 'health') { S.q.forEach((v, i) => { if (v === null) bad.push('q' + i); }); opened().forEach(b => S.box[b].forEach((v, j) => { if (v === null) bad.push(b + j); })); }
@@ -172,13 +177,13 @@
     const at = UI.now(), box = Object.fromEntries(Object.entries(S.box).map(([k, a]) => [k, a.map(Boolean)])), q = S.q.map(Boolean);
     const p = Object.assign({}, S.p, { name: S.p.name.trim() });
     const g = minor() ? { mode: S.g.mode, name: S.g.name, rel: S.g.rel, sig: S.g.mode === 'here' ? S.g.sig : '', signedAt: S.g.mode === 'here' ? at : null } : null;
-    const entry = { p, q, box, sig: S.sig, lang: I18N.lang, submittedAt: at, signed: S.signed, guardian: g,
+    const entry = { p, q, box, sig: S.sig, lic: p.org === 'card' ? S.lic : '', lang: I18N.lang, submittedAt: at, signed: S.signed, guardian: g,
       cert: Rules.assess({ birth: p.birth, date: S.b.date, course: S.b.course, q, box }).doctor ? { status: 'waiting' } : null };
     busy = true; render(true);
     try {
-      const pdf = await Pdf.all({ id: 'new', entry }, S.b, inst());
-      const r = await Api.post('submit.php?k=' + K, { lang: I18N.lang, profile: p, medical: { q, box }, agreed: S.signed, sig: S.sig,
-        guardian: g && { mode: g.mode, name: g.name, rel: g.rel, read: S.g.read, sig: g.sig }, submittedAt: at }, pdf);
+      const pdf = await Pdf.all({ id: 'new', entry }, S.b, inst()), med = entry.cert ? await Pdf.medical({ id: 'new', entry }, S.b, inst()) : null;
+      const r = await Api.post('submit.php?k=' + K, { lang: I18N.lang, profile: p, medical: { q, box }, agreed: S.signed, sig: S.sig, license: entry.lic,
+        guardian: g && { mode: g.mode, name: g.name, rel: g.rel, read: S.g.read, sig: g.sig }, submittedAt: at }, pdf, med);
       const m = { id: 'p' + r.participant, owner: r.owner, guardianUrl: r.guardianUrl || '', certUrl: r.certUrl || '', entry };
       Api.addOwn(K, m);
       try { localStorage.removeItem(draftKey()); } catch (e) { /* 下書きなし */ }
@@ -197,7 +202,7 @@
     let m = S.b.members.find(x => x.entry && x.entry.p.name === S.p.name.trim() && x.entry.p.birth === S.p.birth) || S.b.members.find(x => !x.entry);
     if (!m) return UI.toast(t('full'));
     S.p.name = S.p.name.trim();
-    m.entry = { p: S.p, q, box, sig: S.sig, lang: I18N.lang, submittedAt: at, signed: S.signed,
+    m.entry = { p: S.p, q, box, sig: S.sig, lic: S.p.org === 'card' ? S.lic : '', lang: I18N.lang, submittedAt: at, signed: S.signed,
       guardian: minor() ? { mode: S.g.mode, name: S.g.name, rel: S.g.rel, sig: S.g.sig, signedAt: S.g.mode === 'here' ? at : null } : null,
       cert: Rules.assess({ birth: S.p.birth, date: S.b.date, course: S.b.course, q, box }).doctor ? { status: 'waiting' } : null };
     Store.save(db); addMine(m.id);
@@ -226,19 +231,25 @@
     else if (d.act === 'share') UI.copy(Api.ON ? UI.url('join.html', { k: K }) : UI.url('join.html', { b: S.b.ref }));
     else if (d.act === 'copyG') UI.copy(linkG(S.m));
     else if (d.act === 'copyC') UI.copy(linkC(S.m));
-    else if (d.act === 'pdf') UI.openPdf(el, () => Pdf.all(S.m, S.b, inst()));
-    else if (d.act === 'medpdf') UI.openPdf(el, () => Pdf.medical(S.m, S.b, inst()));
+    else if (d.act === 'pdf') UI.openPdf(el, () => Pdf.all(S.m, S.b, inst()), Api.ON && S.m.owner && Api.pdfUrl('o', S.m.owner));
+    else if (d.act === 'medpdf') UI.openPdf(el, () => Pdf.medical(S.m, S.b, inst()), Api.ON && S.m.owner && Api.pdfUrl('o', S.m.owner, true));
   });
   app.addEventListener('input', ev => {
     const el = ev.target, d = el.dataset;
     const f = el.closest('.bad'); if (f) f.classList.remove('bad');
     if (d.birth) { const v = $$('[data-birth]').map(x => x.value); S.p.birth = v.every(Boolean) ? v.join('-') : ''; $('#agebox').innerHTML = ageNote(); }
-    else if (d.k) { S.p[d.k] = d.k === 'roma' ? el.value.toUpperCase() : el.value; if (d.k === 'org') $('#cert').hidden = el.value === 'none'; }
+    else if (d.k) { S.p[d.k] = d.k === 'roma' ? el.value.toUpperCase() : el.value; if (d.k === 'org') $('#cert').hidden = el.value !== 'card'; }
     else if (d.multi) { S.p[d.multi] = $$(`[data-multi="${d.multi}"]`).filter(x => x.checked).map(x => x.value); }
+    else if (el.id === 'flightNone') { S.p.flight = el.checked ? 'none' : ''; const f = $('#flight'); f.disabled = el.checked; f.value = ''; }
     else if (el.id === 'shopAgree') { if (el.checked) S.signed.shop = UI.now(); else delete S.signed.shop; }
     else if (el.id === 'g-name') S.g.name = el.value; else if (el.id === 'g-rel') S.g.rel = el.value;
     else if (d.gread) S.g.read[d.gread] = el.checked;
     saveDraft();
+  });
+  // ライセンスカードの写真：縮めてから保存します
+  app.addEventListener('change', async ev => {
+    if (ev.target.id !== 'licFile' || !ev.target.files[0]) return;
+    try { S.lic = await UI.shrinkImage(ev.target.files[0], 1600, 0.82); saveDraft(); render(true); } catch (e) { UI.toast(t('licBad')); }
   });
   app.addEventListener('submit', ev => {
     ev.preventDefault();

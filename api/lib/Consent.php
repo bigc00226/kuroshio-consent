@@ -3,9 +3,11 @@
 
 final class Consent
 {
-    const PROFILE_TEXT = ['name', 'roma', 'birth', 'blood', 'postal', 'address', 'tel', 'mobile', 'email', 'emName', 'emRel', 'health', 'org', 'level', 'lastDive', 'flight'];
+    const PROFILE_TEXT = ['name', 'roma', 'birth', 'blood', 'postal', 'address', 'tel', 'mobile', 'email', 'emName', 'emTel', 'emRel', 'health', 'org', 'level', 'lastDive', 'flight'];
     const PROFILE_LIST = ['anx', 'improve', 'future'];
-    const ORGS = ['none', 'PADI', 'NAUI', 'CMAS', 'SSI', 'BSAC'];
+    // card：ライセンスあり（団体はカードの写真で確認するので選ばせない）。PADI などは以前の形の提出用
+    const ORGS = ['none', 'card', 'PADI', 'NAUI', 'CMAS', 'SSI', 'BSAC'];
+    const BLOOD = ['A', 'B', 'O', 'AB', '?'];
     const DOCS = ['shop', 'medical', 'safety', 'liability'];
 
     public static function bookingByKey($k): ?array
@@ -89,11 +91,13 @@ final class Consent
             $out[$k] = array_values(array_slice(array_filter($v, 'is_string'), 0, 10));
         }
         $out['roma'] = mb_strtoupper($out['roma']);
-        foreach (['name', 'roma', 'address', 'mobile', 'emName', 'emRel'] as $k) {
+        foreach (['name', 'roma', 'address', 'mobile', 'emName', 'emTel', 'emRel', 'flight'] as $k) {
             if ($out[$k] === '') return null;
         }
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $out['birth']) || !checkdate((int)substr($out['birth'], 5, 2), (int)substr($out['birth'], 8, 2), (int)substr($out['birth'], 0, 4))) return null;
-        if (!in_array($out['health'], ['good', 'bad'], true) || !in_array($out['org'], self::ORGS, true)) return null;
+        if (!in_array($out['health'], ['good', 'bad'], true) || !in_array($out['org'], self::ORGS, true) || !in_array($out['blood'], self::BLOOD, true)) return null;
+        // 帰りの飛行機：日時か「未定・乗らない」（none）
+        if ($out['flight'] !== 'none' && !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $out['flight'])) return null;
         return $out;
     }
 
@@ -166,6 +170,7 @@ final class Consent
                 'q' => $med['q'],
                 'box' => $med['box'],
                 'sig' => $self ? self::imageUrl($self['image_file']) : '',
+                'lic' => self::licenseUrl((int)$p['id']),
                 'signed' => $self ? json_decode($self['agreed_json'], true) : [],
                 'submittedAt' => App::iso($p['submitted_at']),
                 'lang' => $p['lang'],
@@ -175,6 +180,15 @@ final class Consent
             'guardianStatus' => $p['guardian_status'],
             'certStatus' => $p['cert_status'],
         ];
+    }
+
+    // ライセンスカードの写真（PDF を作り直すときに使う）
+    private static function licenseUrl(int $pid): string
+    {
+        $st = App::db()->prepare("SELECT path FROM files WHERE participant_id = ? AND kind = 'license' ORDER BY id DESC LIMIT 1");
+        $st->execute([$pid]);
+        $f = $st->fetchColumn();
+        return $f ? self::imageUrl($f) : '';
     }
 
     private static function imageUrl(string $rel): string

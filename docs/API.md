@@ -21,6 +21,7 @@
 | POST | `/api/guardian.php?g={guardian_key}` | 保護者の署名（1回だけ） |
 | GET | `/api/cert.php?c={cert_key}` | 診断書用：医師に見せる書類 |
 | POST | `/api/cert.php?c={cert_key}` | 診断書の写真（JPEG/PNG、8MB まで） |
+| GET | `/api/pdf.php?o=…` / `g=…` / `c=…`（`&t=med`） | 保存したPDFを普通のURLで返す（全書類／医師に見せる体調申告書）。LINE などのアプリ内ブラウザでも開ける |
 | GET/POST | `/api/test.php` | **テスト環境だけ**：テスト予約を2件作る・一覧（本番では 404） |
 
 `owner_key` は提出の返り値で受け取り、その端末の localStorage（`kuroshio-own-<予約の鍵>`）に保存する。
@@ -42,15 +43,18 @@
 ```json
 {
   "lang": "hant | hans | ja",
-  "profile": { "name": "...", "roma": "...", "birth": "2010-02-08", ... },
+  "profile": { "name": "...", "roma": "...", "birth": "2010-02-08", "blood": "A|B|O|AB|?",
+               "emName": "...", "emTel": "...", "emRel": "...", "org": "none|card", "flight": "2026-12-28T13:20 | none", ... },
   "medical": { "q": [false, ...], "box": { "A": [], "B": [] } },
   "agreed": { "shop": "...", "medical": "...", "safety": "...", "liability": "..." },
   "sig": "data:image/png;base64,...",
+  "license": "data:image/jpeg;base64,...",   // org: "card"（ライセンスあり）のときだけ。カードの顔写真の面
   "guardian": { "mode": "here", "name": "...", "rel": "父", "read": { "medical": true, "safety": true, "liability": true }, "sig": "data:image/png;base64,..." }
 }
 ```
 `guardian` は未成年のときだけ。`mode: "remote"` なら名前と署名は不要で、保護者用リンクを返す。
-- `pdf`：回答と署名を入れたPDF（画面で pdf-lib で作ったもの）
+- `pdf`：回答と署名を入れたPDF（画面で pdf-lib で作ったもの。ライセンスの写真のページを含む）
+- `pdf_med`：医師に見せる体調申告書のPDF（診断書が必要なときだけ）。保護者の署名のときも作り直して送る
 
 同じ予約で「名前＋生年月日」が同じ人が出し直したときは、前の提出を `replaced` にして置き換える（人数は増えない）。
 

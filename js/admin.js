@@ -52,8 +52,9 @@
     info.push(`体調申告：${c.doctor ? `<b>医師の診断が必要</b>（${why(c)}）` : `問題なし${c.senior ? '（45歳以上、欄目Bはすべて「否」）' : ''}`}`);
     if (c.bad) info.push('<b>現在の健康状態：不良</b>');
     if (c.minor) info.push(`保護者：${G && G.signedAt ? `${esc(G.name)}（${esc(G.rel)}）${stamp(G.signedAt)} 署名済み` : '<b>まだ署名していません</b>'}`);
-    if (e.p.flight) info.push(`帰りの飛行機：${md(e.p.flight.slice(0, 10))} ${esc(e.p.flight.slice(11, 16))}`);
-    info.push(`緊急連絡先：${esc(e.p.emName)}（${esc(e.p.emRel)}）　提出：${stamp(e.submittedAt)}`);
+    if (e.p.flight === 'none') info.push('帰りの飛行機：未定・乗らない');
+    else if (e.p.flight) info.push(`帰りの飛行機：${md(e.p.flight.slice(0, 10))} ${esc(e.p.flight.slice(11, 16))}`);
+    info.push(`緊急連絡先：${esc(e.p.emName)}（${esc(e.p.emRel)}）${e.p.emTel ? ' ' + esc(e.p.emTel) : ''}　提出：${stamp(e.submittedAt)}`);
     if (c.cert === 'received') act.push(`<button type="button" class="btn small" data-cert="${m.id}">診断書を確認する</button>`);
     if (c.cert === 'ok' || c.cert === 'ng') act.push(`<button type="button" class="btn line small" data-cert="${m.id}">診断書を見る</button>`);
     if (c.todo.includes('guardian')) act.push(`<button type="button" class="btn small" data-glink="${m.id}">保護者用リンクをコピー</button>`);

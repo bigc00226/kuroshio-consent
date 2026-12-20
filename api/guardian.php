@@ -45,6 +45,9 @@ try {
         ->execute([$pid, $name, $rel, $file['path'], json_encode(['medical' => $iso, 'safety' => $iso, 'liability' => $iso]), $now, App::ip()]);
     $db->prepare("UPDATE participants SET guardian_status = 'signed' WHERE id = ?")->execute([$pid]);
     App::addFile($pid, 'signed_pdf', App::saveFile($bid, $pdf, 'pdf'), 'application/pdf');
+    // 診断書が必要な方は、保護者の署名が入った体調申告書（医師に見せる分）も新しくする
+    $medPdf = App::uploadedPdf('pdf_med', 20000000);
+    if ($p['needs_cert'] && $medPdf !== null) App::addFile($pid, 'medical_pdf', App::saveFile($bid, $medPdf, 'pdf'), 'application/pdf');
     $db->commit();
 } catch (Throwable $e) {
     if ($db->inTransaction()) $db->rollBack();

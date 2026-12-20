@@ -17,10 +17,10 @@
   const ageAt = Rules.ageAt;
 
   const blankBoxes = v => Object.fromEntries(Object.entries(CONTENT.medical.boxes).map(([k, b]) => [k, b.items.map(() => v)]));
-  const blankProfile = () => ({ name: '', roma: '', birth: '', blood: '', postal: '', address: '', tel: '', mobile: '', email: '', emName: '', emRel: '', health: '',
+  const blankProfile = () => ({ name: '', roma: '', birth: '', blood: '', postal: '', address: '', tel: '', mobile: '', email: '', emName: '', emTel: '', emRel: '', health: '',
     org: '', level: '', lastDive: '', flight: '', anx: [], improve: [], future: [] });
   const person = (name, roma, birth, x) => Object.assign(blankProfile(), { name, roma, birth, blood: 'O', postal: '106', address: '台北市大安區和平東路二段 88 號', mobile: '+886 900 555 010',
-    email: 'guest@example.com', emName: '許美珠', emRel: '母', health: 'good', org: 'none' }, x);
+    email: 'guest@example.com', emName: '許美珠', emTel: '+886 912 000 111', emRel: '母', health: 'good', org: 'none', flight: 'none' }, x);
 
   // 「見本を入れる」で使う3人分の内容
   function samples() {
@@ -50,8 +50,8 @@
     const hk = { address: '香港九龍旺角彌敦道 600 號', postal: '' };
     const hsu = person('許家豪', 'HSU CHIA-HAO', birthFor(34), { flight: fly(4, '13:20'), anx: ['ear'], future: ['adv'] });
     const tsai = person('蔡佩玲', 'TSAI PEI-LING', birthFor(31, '09-03'), { flight: fly(4, '13:20'), anx: ['seasick', 'nervous'] });
-    const wong = person('黃俊傑', 'WONG CHUN KIT', birthFor(48, '11-30'), { ...hk, mobile: '+852 5555 0132', org: 'PADI', level: 'AOW', lastDive: addDays(T, -120).slice(0, 7), flight: fly(5, '16:40'), improve: ['buoyancy'], emName: '羅詠詩', emRel: '妻' });
-    const law = person('羅詠詩', 'LAW WING SZE', birthFor(39, '01-17'), { ...hk, mobile: '+852 5555 0133', org: 'SSI', level: 'OW', lastDive: addDays(T, -400).slice(0, 7), flight: fly(5, '16:40'), anx: ['ear'], emName: '黃俊傑', emRel: '夫' });
+    const wong = person('黃俊傑', 'WONG CHUN KIT', birthFor(48, '11-30'), { ...hk, mobile: '+852 5555 0132', org: 'card', level: 'AOW', lastDive: addDays(T, -120).slice(0, 7), flight: fly(5, '16:40'), improve: ['buoyancy'], emName: '羅詠詩', emRel: '妻' });
+    const law = person('羅詠詩', 'LAW WING SZE', birthFor(39, '01-17'), { ...hk, mobile: '+852 5555 0133', org: 'card', level: 'OW', lastDive: addDays(T, -400).slice(0, 7), flight: fly(5, '16:40'), anx: ['ear'], emName: '黃俊傑', emRel: '夫' });
     const sung = person('宋美惠', 'SUNG MEI-HUI', birthFor(43, '07-07'), { flight: fly(6, '09:50') });
     const son = person('林柏宇', 'LIN PO-YU', birthFor(14, '08-19'), { flight: fly(6, '09:50'), emName: '宋美惠', emRel: '母', anx: ['nervous'] });
     const wu = person('吳雅雯', 'WU YA-WEN', birthFor(28, '12-01'), { improve: ['all'] });

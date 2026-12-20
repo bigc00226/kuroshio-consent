@@ -15,12 +15,16 @@
     return j;
   }
   const get = path => call(path);
-  function post(path, data, pdf) {
+  // pdf：全書類のPDF ／ med：医師に見せる体調申告書のPDF（診断書が必要なときだけ）
+  function post(path, data, pdf, med) {
     const fd = new FormData();
     fd.append('data', JSON.stringify(data));
     if (pdf) fd.append('pdf', new Blob([pdf], { type: 'application/pdf' }), 'consent.pdf');
+    if (med) fd.append('pdf_med', new Blob([med], { type: 'application/pdf' }), 'medical.pdf');
     return call(path, { method: 'POST', body: fd });
   }
+  // サーバーに保存したPDFのURL（スマホのアプリ内ブラウザでも開けるよう、端末で作ったPDFではなくこちらを開きます）
+  const pdfUrl = (by, k, med) => new URL(`api/pdf.php?${by}=${k}${med ? '&t=med' : ''}`, location.href).href;
 
   // サーバーの予約を、画面で使っている形に合わせます（同行者の名前は受け取りません）
   function booking(d) {
@@ -37,5 +41,5 @@
     try { localStorage.setItem(ownKey(k), JSON.stringify(list)); return true; } catch (e) { return false; }
   }
 
-  window.Api = { ON, key, get, post, booking, own, addOwn, env: '' };
+  window.Api = { ON, key, get, post, pdfUrl, booking, own, addOwn, env: '' };
 })();

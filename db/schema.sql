@@ -98,11 +98,11 @@ CREATE TABLE cert_links (
   CONSTRAINT fk_cl_part FOREIGN KEY (participant_id) REFERENCES participants(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ファイル（署名済みPDF、診断書の写真・PDF）。実体は public_html の外に置き、PHP経由でだけ見せる
+-- ファイル（署名済みPDF、医師に見せる体調申告書のPDF、診断書の写真、ライセンスカードの写真）。実体は public_html の外に置き、PHP経由でだけ見せる
 CREATE TABLE files (
   id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   participant_id INT UNSIGNED NOT NULL,
-  kind           ENUM('signed_pdf','cert') NOT NULL,
+  kind           ENUM('signed_pdf','cert','license','medical_pdf') NOT NULL,
   path           VARCHAR(255) NOT NULL,
   mime           VARCHAR(60)  NOT NULL,
   bytes          INT UNSIGNED NOT NULL,
@@ -143,7 +143,7 @@ INSERT INTO settings (name, value, is_secret) VALUES
   ('rezio_key',     '', 1),
   ('keep_years',    '3', 0),
   ('mail_from',     'info@heichaodive.com', 0),
-  ('schema_version', '1', 0);
+  ('schema_version', '2', 0);
 
 -- 記録（通知の送信、管理画面での閲覧・操作）
 CREATE TABLE logs (

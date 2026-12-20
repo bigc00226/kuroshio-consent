@@ -4,7 +4,7 @@
 
 final class App
 {
-    const SCHEMA_VERSION = 1;
+    const SCHEMA_VERSION = 2;
 
     private static $config = null;
     private static $pdo = null;
@@ -67,11 +67,21 @@ final class App
                 foreach (preg_split('/;\s*(\n|$)/', $sql) as $stmt) {
                     if (trim($stmt) !== '') $db->exec($stmt);
                 }
+            } else {
+                self::upgrade($db);
             }
             file_put_contents($mark, date('c'));
         } finally {
             $db->query("SELECT RELEASE_LOCK('consent_install')");
         }
+    }
+
+    // すでに表がある場所（テスト用サイトなど）を新しい形にそろえる。何度実行しても同じ結果になる
+    private static function upgrade(PDO $db): void
+    {
+        // v2：ライセンスカードの写真、医師に見せる体調申告書のPDFを保存できるようにする
+        $db->exec("ALTER TABLE files MODIFY kind ENUM('signed_pdf','cert','license','medical_pdf') NOT NULL");
+        $db->exec("UPDATE settings SET value = '" . self::SCHEMA_VERSION . "' WHERE name = 'schema_version'");
     }
 
     public static function dataDir(): string

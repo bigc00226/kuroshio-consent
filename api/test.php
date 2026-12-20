@@ -8,10 +8,10 @@ if (App::env() !== 'test') {
 $db = App::db();
 $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
 
-// テスト用の予約（名前は架空）。Rezio の商品名の形に合わせている
+// テスト用の予約（名前は架空）。Rezio の形に合わせている（商品名は総称、メニューはオプション名）
 $SETS = [
-    ['（テスト）青洞 / 夢幻礁・坐船去！浮潛', '青洞', 'snorkel', 3, '10:00', 'スノーケル（9歳から）'],
-    ['（テスト）體驗潛水', '青洞', 'dive', 4, '08:30', '体験ダイビング（11歳から）'],
+    ['（テスト）預約黑潮潛水行程', '青洞 / 夢幻礁・坐船去！浮潛', 'snorkel', 3, '10:00', 'スノーケル（9歳から）'],
+    ['（テスト）預約黑潮潛水行程', '青洞 / 夢幻礁・坐船去！體驗潛水', 'dive', 4, '08:30', '体験ダイビング（11歳から）'],
 ];
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -54,7 +54,7 @@ header('Cache-Control: no-store');
 <?php endif; ?>
 <?php foreach ($rows as $b): $n = Consent::activeCount((int)$b['id']); ?>
 <section class="card">
-<h2><?= $h($b['product_name']) ?></h2>
+<h2><?= $h($b['option_name'] ?: $b['product_name']) ?></h2>
 <p><?= $h($b['date']) ?> <?= $h(substr((string)$b['time'], 0, 5)) ?>／予約番号 <?= $h($b['ref']) ?>／<?= (int)$b['pax'] ?>名中<?= $n ?>名が提出済み</p>
 <a class="btn wide" href="../join.html?k=<?= $h($b['url_key']) ?>&amp;lang=ja">記入画面を開く</a>
 </section>

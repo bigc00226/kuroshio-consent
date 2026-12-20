@@ -11,7 +11,7 @@
   const TABS = { list: '予約と提出状況', day: '当日の一覧', notice: '社内通知', add: '予約の登録', set: '設定' };
   if (!TABS[S.tab]) S.tab = 'list';
   const CH = Object.assign({}, Store.CHANNELS, { phone: '電話・店頭', test: 'テスト', MySite: '自社サイト', Admin: 'Rezio（手入力）', KKday: 'KKday', KKDAY: 'KKday' });
-  const course = b => (SV.on ? b.menu || (b.course === 'snorkel' ? 'スノーケル' : 'ダイビング') : Store.COURSES[b.course][J]);
+  const course = b => (SV.on ? b.option || b.menu || (b.course === 'snorkel' ? 'スノーケル' : 'ダイビング') : Store.COURSES[b.course][J]);
   const rel = d => { const n = Store.diffDays(d, Store.today()); return n === 0 ? '今日' : n === 1 ? '明日' : n > 0 ? `${n}日後` : `${-n}日前`; };
   const T = { none: '未提出', guardian: '保護者の署名待ち', cert: '診断書待ち', received: '診断書の確認待ち', ng: '参加不可' };
   const KEYS = Object.keys(T), count = Store.count;

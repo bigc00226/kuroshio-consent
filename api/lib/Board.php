@@ -104,6 +104,8 @@ final class Board
 
     public static function menu(array $b): string
     {
+        // Rezio はオプション名がメニュー（商品名は総称）
+        if (!empty($b['option_name'])) return (string)$b['option_name'];
         if ($b['product_name']) return (string)$b['product_name'];
         return $b['menu_kind'] === 'snorkel' ? 'スノーケル' : 'ダイビング';
     }

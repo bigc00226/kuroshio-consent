@@ -14,6 +14,8 @@ final class Rules
     const CERT_TO = 59;
 
     const SNORKEL_WORDS = ['浮潛', '浮潜', 'シュノーケル', 'スノーケル', 'snorkel'];
+    // スノーケルとダイビングの両方を含むメニュー（例：浮潛＋體驗潛水）は、ダイビングの年齢（11歳から）で判定する
+    const DIVE_WORDS = ['潛水', '潜水', 'ダイビング', 'dive', 'diving'];
     const MEDICAL_TO = [1 => 'A', 2 => 'B', 4 => 'C', 6 => 'D', 7 => 'E', 8 => 'F', 9 => 'G'];
     const MEDICAL_DOCTOR = [3, 5, 10];
     const BOX_SIZE = ['A' => 5, 'B' => 4, 'C' => 4, 'D' => 5, 'E' => 4, 'F' => 5, 'G' => 6];
@@ -30,6 +32,9 @@ final class Rules
         if ($course === 'snorkel') return 'snorkel';
         if (in_array($course, ['trial', 'fun', 'course', 'dive'], true)) return 'dive';
         $s = strtolower((string)$course);
+        foreach (self::DIVE_WORDS as $w) {
+            if (strpos($s, strtolower($w)) !== false) return 'dive';
+        }
         foreach (self::SNORKEL_WORDS as $w) {
             if (strpos($s, strtolower($w)) !== false) return 'snorkel';
         }

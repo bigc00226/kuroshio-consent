@@ -54,6 +54,12 @@ test('メニューの種類は商品で判定し、ポイント名では判定�
   assert.equal(R.menuKind('夢幻礁 船潛'), 'dive');
   assert.equal(R.menuKind('PADI 開放水域潛水員課程'), 'dive');
   assert.equal(R.menuKind(''), 'dive');
+  // Rezio の実際のオプション名（12/20 に取り込んで確認）
+  assert.equal(R.menuKind('青洞！浮潛'), 'snorkel');
+  assert.equal(R.menuKind('青洞！浮潛＋體驗潛水'), 'dive');
+  assert.equal(R.menuKind('FUN DIVE 船潛二潛 (需有水肺潛水證照)'), 'dive');
+  assert.equal(R.menuKind('PADI進階開放水域潛水員課程 (AOW)'), 'dive');
+  assert.equal(R.menuKind('預約黑潮潛水行程'), 'dive');
 });
 
 test('体調申告書：＊の質問は、それだけで医師が必要', () => {

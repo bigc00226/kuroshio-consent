@@ -150,8 +150,8 @@
 
   function qr(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
 
-  // メニューの表示名。サーバーの予約は Rezio の商品名をそのまま出します
-  const menu = b => b.menu || I18N.pick(Store.COURSES[b.course] || Store.COURSES.trial);
+  // メニューの表示名。サーバーの予約は Rezio のオプション名（この店ではメニュー名）、なければ商品名を出します
+  const menu = b => b.option || b.menu || I18N.pick(Store.COURSES[b.course] || Store.COURSES.trial);
 
   window.UI = { menu, esc, $, $$, md, day, now, stamp, FLAG, header, toast, copy, url, personalUrl, resolve, docBody, medAnswers, padHtml, pad, guardianForm, guardianErrors, showErrors, openPdf, shrinkImage, qr };
 })();

@@ -20,12 +20,16 @@
   };
 
   // メニューの種類。'snorkel' か 'dive'（体験ダイビング、ファンダイビング、講習などすべて）
-  // 判定は商品で行う。ポイント名（青洞・夢幻礁）では判定しない（青洞はダイビングにもあるため）
+  // 判定はメニュー名で行う。ポイント名（青洞・夢幻礁）では判定しない（青洞はダイビングにもあるため）
+  // Rezio では商品名が「預約黑潮潛水行程」などの総称で、メニューはオプション名（salesOptionName）に入っている
+  // スノーケルとダイビングの両方を含むメニュー（例：浮潛＋體驗潛水）は、ダイビングの年齢（11歳から）で判定する
   R.SNORKEL_WORDS = ['浮潛', '浮潜', 'シュノーケル', 'スノーケル', 'snorkel'];
+  R.DIVE_WORDS = ['潛水', '潜水', 'ダイビング', 'dive', 'diving'];
   R.menuKind = function (course) {
     if (course === 'snorkel') return 'snorkel';
     if (['trial', 'fun', 'course', 'dive'].includes(course)) return 'dive';
     const s = String(course || '').toLowerCase();
+    if (R.DIVE_WORDS.some(w => s.includes(w.toLowerCase()))) return 'dive';
     return R.SNORKEL_WORDS.some(w => s.includes(w.toLowerCase())) ? 'snorkel' : 'dive';
   };
 

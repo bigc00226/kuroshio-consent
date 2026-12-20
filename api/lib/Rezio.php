@@ -109,7 +109,7 @@ final class Rezio
             $time = preg_match('/^\d{2}:\d{2}$/', (string)($o['sessionStartTime'] ?? '')) ? $o['sessionStartTime'] . ':00' : null;
             $product = mb_substr((string)($o['productName'] ?? ''), 0, 200);
             // 一覧の内容が前回と同じなら詳細は取りに行かない（Rezio への問い合わせを減らす）
-            $hash = sha1(json_encode([$o['sessionStartDate'], $time, $o['orderStatus'] ?? null, $product, $o['amount'] ?? null, $o['productCode'] ?? null]));
+            $hash = sha1(json_encode(['k2', $o['sessionStartDate'], $time, $o['orderStatus'] ?? null, $product, $o['amount'] ?? null, $o['productCode'] ?? null]));
             $find->execute([$no]);
             $b = $find->fetch();
             if ($b && $b['rezio_hash'] === $hash) {
@@ -123,7 +123,8 @@ final class Rezio
                 continue;
             }
             $leader = $d['name'] !== '' ? $d['name'] : trim(($o['contactLastName'] ?? '') . ' ' . ($o['contactFirstName'] ?? ''));
-            $kind = Rules::menuKind($product);
+            // この店の Rezio は商品名が総称（預約黑潮潛水行程 など）で、メニューはオプション名に入っている
+            $kind = Rules::menuKind($d['option'] !== '' ? $d['option'] : $product);
             if (!$b) {
                 $db->prepare("INSERT INTO bookings (ref, source, channel, channel_ref, product_name, option_name, menu_kind, date, time, pax, leader_name, leader_email, leader_tel, lang, status, rezio_status, url_key, synced_at, rezio_hash)
                     VALUES (?, 'rezio', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)")

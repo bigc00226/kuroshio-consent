@@ -35,9 +35,10 @@
   // この端末で提出した分（本人の鍵と内容）を予約ごとに覚えておきます
   const ownKey = k => `kuroshio-own-${k}`;
   const own = k => { try { return JSON.parse(localStorage.getItem(ownKey(k)) || '[]'); } catch (e) { return []; } };
+  // ライセンスの写真は大きいので覚えません（PDF はサーバーの保存分を開くため不要。端末の保存容量をあふれさせないため）
   function addOwn(k, m) {
     const list = own(k).filter(x => x.id !== m.id && !(x.entry.p.name === m.entry.p.name && x.entry.p.birth === m.entry.p.birth));
-    list.push(m);
+    list.push(m.entry.lic ? Object.assign({}, m, { entry: Object.assign({}, m.entry, { lic: '' }) }) : m);
     try { localStorage.setItem(ownKey(k), JSON.stringify(list)); return true; } catch (e) { return false; }
   }
 

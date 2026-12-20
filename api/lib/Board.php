@@ -168,4 +168,29 @@ final class Board
         self::sendLine($d['subject'] . "\n\n" . $d['body']);
         self::sendMail($d['subject'], $d['body']);
     }
+
+    // 保存期間（設定の keep_years、既定3年）を過ぎた予約を、署名・PDF・診断書・写真ごと消す（毎日03:00）
+    public static function cleanup(): int
+    {
+        $years = max(1, (int)App::setting('keep_years', '3'));
+        $before = date('Y-m-d', strtotime('-' . $years . ' years'));
+        $db = App::db();
+        $st = $db->prepare('SELECT id FROM bookings WHERE date < ? ORDER BY id LIMIT 200');
+        $st->execute([$before]);
+        $n = 0;
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $bid) {
+            $paths = $db->query('SELECT f.path FROM files f JOIN participants p ON p.id = f.participant_id WHERE p.booking_id = ' . (int)$bid .
+                ' UNION SELECT s.image_file FROM signatures s JOIN participants p ON p.id = s.participant_id WHERE p.booking_id = ' . (int)$bid)->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($paths as $rel) {
+                if (strpos($rel, '..') !== false) continue;
+                $f = App::dataDir() . '/' . $rel;
+                if (is_file($f)) @unlink($f);
+            }
+            $db->prepare('DELETE FROM bookings WHERE id = ?')->execute([$bid]); // 参加者・署名・リンク・ファイルの記録も一緒に消える
+            $n++;
+        }
+        $db->prepare('DELETE FROM logs WHERE at < ?')->execute([$before . ' 00:00:00']);
+        if ($n) App::log('cleanup', null, $n . '件の予約を削除（' . $before . 'より前）');
+        return $n;
+    }
 }

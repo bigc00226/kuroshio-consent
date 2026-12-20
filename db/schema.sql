@@ -23,7 +23,9 @@ CREATE TABLE bookings (
   status        ENUM('active','cancelled') NOT NULL DEFAULT 'active',
   rezio_status  SMALLINT     NULL,                     -- Rezio の orderStatus（0, 11 はキャンセル）
   url_key       CHAR(32)     NOT NULL,                 -- 予約ごとの記入用URLの鍵（推測できない乱数）
-  url_sent_at   DATETIME     NULL,                     -- 代表者へ記入用URLを送った日時
+  url_sent_at   DATETIME     NULL,                     -- 代表者へ記入用URLを送った日時（1000-01-01 は送れなかった印）
+  remind_sent_at DATETIME    NULL,                     -- 未提出のご案内を送った日時
+  rezio_hash    CHAR(40)     NULL,                     -- Rezio の一覧の内容（変わったときだけ詳細を取りに行く）
   synced_at     DATETIME     NULL,                     -- Rezio から最後に取り込んだ日時
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -57,6 +59,7 @@ CREATE TABLE participants (
   submit_ip     VARCHAR(45)  NULL,
   submit_ua     VARCHAR(255) NULL,
   deleted_at    DATETIME     NULL,                     -- 保存期間を過ぎて消した日時（個人情報は消す）
+  cert_mail_at  DATETIME     NULL,                     -- 診断書のご案内メールを送った日時（送らなかったときも記録）
   KEY ix_booking (booking_id, status),
   UNIQUE KEY uq_owner (owner_key),
   CONSTRAINT fk_part_booking FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
@@ -140,11 +143,13 @@ INSERT INTO settings (name, value, is_secret) VALUES
   ('line_group_id', '', 1),
   ('line_token',    '', 1),
   ('line_secret',   '', 1),
+  ('guest_mail',    '1', 0),
+  ('mail_reply_to', '', 0),
   ('rezio_store',   '', 1),
   ('rezio_key',     '', 1),
   ('keep_years',    '3', 0),
   ('mail_from',     'info@heichaodive.com', 0),
-  ('schema_version', '3', 0);
+  ('schema_version', '4', 0);
 
 -- 記録（通知の送信、管理画面での閲覧・操作）
 CREATE TABLE logs (

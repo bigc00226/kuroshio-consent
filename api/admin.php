@@ -11,6 +11,8 @@
 //   GET  notices                    これから送る社内通知の見本
 //   POST notify_test {to: line|mail}
 //   POST password {old, new}
+//   POST rezio_sync                 Rezio の予約をいますぐ取り込む
+//   POST invite {id}                代表者へ記入のご案内メールを（もう一度）送る
 require __DIR__ . '/_boot.php';
 $a = (string)($_GET['a'] ?? '');
 $m = App::method('GET', 'POST');
@@ -186,7 +188,7 @@ if ($a === 'booking_edit' && $m === 'POST') {
 }
 
 // ---- 設定 ----
-const TEXT_SETTINGS = ['instructors', 'notify_emails', 'mail_reply_to', 'keep_years'];
+const TEXT_SETTINGS = ['instructors', 'notify_emails', 'mail_reply_to', 'keep_years', 'guest_mail'];
 const SECRET_SETTINGS = ['line_token', 'line_secret', 'rezio_store', 'rezio_key'];
 if ($a === 'settings' && $m === 'GET') {
     $out = [];
@@ -210,6 +212,7 @@ if ($a === 'settings' && $m === 'POST') {
         if ($k === 'notify_emails') $v = implode(', ', Board::emails($v));
         if ($k === 'mail_reply_to' && $v !== '' && !filter_var($v, FILTER_VALIDATE_EMAIL)) App::fail('invalid', 422, ['field' => $k]);
         if ($k === 'keep_years') $v = (string)max(1, min(10, (int)$v));
+        if ($k === 'guest_mail') $v = $v === '1' ? '1' : '0';
         App::setSetting($k, $v);
     }
     // 秘密の値：空欄なら変えない。clear に名前があれば消す
@@ -246,6 +249,22 @@ if ($a === 'notify_test' && $m === 'POST') {
     $r = ($d['to'] ?? '') === 'line' ? Board::sendLine($text) : Board::sendMail('【同意書】テストの通知', $text);
     $log('notify_test', (string)($d['to'] ?? ''), $r['ok'] ? 'ok' : $r['error']);
     App::json($r, $r['ok'] ? 200 : 502);
+}
+
+if ($a === 'rezio_sync' && $m === 'POST') {
+    $r = Rezio::sync();
+    $log('rezio_manual', null, $r['ok'] ? 'ok' : $r['error']);
+    App::json($r, $r['ok'] ? 200 : 502);
+}
+if ($a === 'invite' && $m === 'POST') {
+    $d = App::input();
+    $b = Consent::bookingById((int)($d['id'] ?? 0));
+    if (!$b) App::fail('not_found', 404);
+    if (!$b['leader_email']) App::fail('no_email', 422);
+    if (App::env() !== 'live' && $b['source'] !== 'manual') App::fail('test_only', 422);
+    $ok = Guest::sendInvite($b);
+    $log('invite_manual', 'booking:' . $b['id'], $ok ? 'ok' : 'error');
+    App::json(['ok' => $ok], $ok ? 200 : 502);
 }
 
 if ($a === 'password' && $m === 'POST') {

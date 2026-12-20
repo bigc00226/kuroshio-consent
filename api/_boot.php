@@ -14,6 +14,8 @@ require __DIR__ . '/lib/Consent.php';
 require __DIR__ . '/lib/Mailer.php';
 require __DIR__ . '/lib/Board.php';
 require __DIR__ . '/lib/Staff.php';
+require __DIR__ . '/lib/Rezio.php';
+require __DIR__ . '/lib/Guest.php';
 
 set_exception_handler(function (Throwable $e) {
     App::errorLog($e);

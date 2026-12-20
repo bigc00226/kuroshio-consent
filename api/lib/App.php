@@ -4,7 +4,7 @@
 
 final class App
 {
-    const SCHEMA_VERSION = 3;
+    const SCHEMA_VERSION = 4;
 
     private static $config = null;
     private static $pdo = null;
@@ -84,6 +84,13 @@ final class App
         // v3：診断書を見て「参加不可」にできるようにする。LINE の署名確認用の鍵
         $db->exec("ALTER TABLE participants MODIFY cert_status ENUM('none','waiting','received','ok','ng') NOT NULL DEFAULT 'none'");
         $db->exec("INSERT IGNORE INTO settings (name, value, is_secret) VALUES ('line_secret', '', 1)");
+        // v4：お客様への自動メールの記録、Rezio の取り込みの差分
+        $cols = function ($t) use ($db) { return array_column($db->query("SHOW COLUMNS FROM $t")->fetchAll(), 'Field'); };
+        $b = $cols('bookings');
+        if (!in_array('remind_sent_at', $b, true)) $db->exec('ALTER TABLE bookings ADD remind_sent_at DATETIME NULL AFTER url_sent_at');
+        if (!in_array('rezio_hash', $b, true)) $db->exec('ALTER TABLE bookings ADD rezio_hash CHAR(40) NULL AFTER remind_sent_at');
+        if (!in_array('cert_mail_at', $cols('participants'), true)) $db->exec('ALTER TABLE participants ADD cert_mail_at DATETIME NULL');
+        $db->exec("INSERT IGNORE INTO settings (name, value, is_secret) VALUES ('guest_mail', '1', 0), ('mail_reply_to', '', 0)");
         $db->exec("UPDATE settings SET value = '" . self::SCHEMA_VERSION . "' WHERE name = 'schema_version'");
     }
 

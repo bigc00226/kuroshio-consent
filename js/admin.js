@@ -66,9 +66,17 @@
     const s = Store.stats(b);
     const edit = SV.on ? ` <button type="button" class="link" data-act="edit">予約を変更</button>` : '';
     if (!live(b)) return `<section class="detail" id="detail"><header><h2>${esc(b.leader)} 様の予約（キャンセル）</h2><p>${md(b.date)} ${esc(b.time)}　${esc(course(b))}　${b.pax || s.size}名</p><p class="sub">${esc(b.ref)}（${esc(CH[b.channel] || b.channel)}）${edit}</p></header><p>この予約はキャンセルされています。通知と当日の一覧には出ません。</p></section>`;
-    return `<section class="detail" id="detail"><header><h2>${esc(b.leader)} 様の予約</h2><p>${md(b.date)} ${esc(b.time)}　${esc(course(b))}　${s.size}名中${s.submitted}名提出</p><p class="sub">${esc(b.ref)}（${esc(CH[b.channel] || b.channel)}）${edit}</p></header>
+    return `<section class="detail" id="detail"><header><h2>${esc(b.leader)} 様の予約</h2><p>${md(b.date)} ${esc(b.time)}　${esc(course(b))}　${s.size}名中${s.submitted}名提出</p><p class="sub">${esc(b.ref)}（${esc(CH[b.channel] || b.channel)}）${edit}</p>${SV.on ? mailLine(b) : ''}</header>
       <ol class="people">${b.members.filter(m => m.entry).map(m => person(b, m)).join('')}${s.none ? `<li class="rest"><div class="who"><h3>未提出 ${s.none}名</h3><p class="sub">${s.submitted ? '上の方以外のお名前は、代表者の方へご確認ください。' : 'まだどなたも提出していません。'}当日に、受付のQRコードから記入することもできます。</p></div><div class="acts"><button type="button" class="btn line small" data-act="remind">催促の文面をコピー</button></div></li>` : ''}</ol>
       <details class="send" ${S.sendOpen ? 'open' : ''}><summary>お客様に送る案内文とQRコード</summary>${invite(b)}</details></section>`;
+  }
+  // お客様への記入のご案内メール（サーバーのみ）
+  function mailLine(b) {
+    if (!b.email) return '<p class="sub">代表者のメールアドレスがないため、案内メールは送りません。下の案内文をLINEなどでお送りください。</p>';
+    const at = b.urlSentAt, failed = at && at.startsWith('1000-');
+    const st = !at ? '<b>まもなく送ります</b>（5分ごとに送信。夜21時〜朝8時は送りません）' : failed ? '<b class="warnt">送れませんでした</b>' : `送信済み ${stamp(at)}`;
+    const btn = SV.env === 'live' || b.source === 'manual' ? ` <button type="button" class="link" data-act="invite">${at ? 'もう一度送る' : 'いますぐ送る'}</button>` : '';
+    return `<p class="sub">案内メール（${esc(b.email)}）：${st}${btn}</p>`;
   }
   function person(b, m) {
     const c = Store.check(m, b), e = m.entry, G = e.guardian, info = [], act = [];
@@ -160,7 +168,7 @@
     <div class="row"><div class="f"><label for="n-date">参加日</label><input id="n-date" type="date" required min="${Store.today()}" value="${Store.addDays(Store.today(), 7)}"></div><div class="f"><label for="n-time">開始時刻</label><input id="n-time" type="time" required value="08:30"></div></div>
     <div class="row"><div class="f"><label for="n-leader">代表者名</label><input id="n-leader" required maxlength="60"></div><div class="f"><label for="n-size">人数</label><input id="n-size" type="number" min="1" max="30" value="2" required></div></div>
     <div class="row"><div class="f"><label for="n-kind">メニューの種類</label><select id="n-kind"><option value="dive">ダイビング（11歳から）</option><option value="snorkel">スノーケル（9歳から）</option></select></div><div class="f"><label for="n-menu">メニュー名（任意）</label><input id="n-menu" maxlength="100" placeholder="例：體驗潛水"></div></div>
-    <div class="row"><div class="f"><label for="n-mail">代表者のメール（任意）</label><input id="n-mail" type="email" maxlength="190"></div><div class="f"><label for="n-lang">お客様の言語</label><select id="n-lang"><option value="hant">繁體</option><option value="hans">简体</option><option value="ja">日本語</option></select></div></div>
+    <div class="row"><div class="f"><label for="n-mail">代表者のメール（任意。入れると記入のご案内を自動で送ります）</label><input id="n-mail" type="email" maxlength="190"></div><div class="f"><label for="n-lang">お客様の言語</label><select id="n-lang"><option value="hant">繁體</option><option value="hans">简体</option><option value="ja">日本語</option></select></div></div>
     <button class="btn">登録する</button></form>`;
   const set = () => SV.on ? setServer() : `<h1>設定</h1><form id="setform" class="card"><div class="f"><label for="s-inst">書類に入れるインストラクターの姓</label><input id="s-inst" required maxlength="60" value="${esc(db.settings.instructors)}"><p class="note">すべての書類の「教練」の欄に、同じ内容が入ります。当日に担当が変わっても直す必要はありません。</p></div>
     <div class="f"><label for="s-line">通知を送るLINEグループ</label><input id="s-line" required maxlength="40" value="${esc(db.settings.lineGroup)}"></div><div class="f"><label for="s-mail">通知を送るメールアドレス</label><input id="s-mail" type="email" required value="${esc(db.settings.notifyTo)}"></div><button class="btn">保存する</button></form>
@@ -175,6 +183,8 @@
     <form id="setform" class="card"><h2>書類と通知</h2>
       <div class="f"><label for="s-inst">書類に入れるインストラクターの姓</label><input id="s-inst" maxlength="60" value="${esc(G.instructors)}"><p class="note">すべての書類の「教練」の欄に、同じ内容が入ります。当日に担当が変わっても直す必要はありません。</p></div>
       <div class="f"><label for="s-mail">社内通知を受け取るメールアドレス</label><textarea id="s-mail" rows="2" maxlength="1000">${esc(G.notify_emails)}</textarea><p class="note">複数のときは「,」で区切ります。送信元は ${esc(G.mail_from)} です。</p></div>
+      <label class="check"><input type="checkbox" id="s-guest" ${G.guest_mail !== '0' ? 'checked' : ''}><span>お客様へ自動メールを送る（記入のご案内、未提出のご案内、診断書のご案内）</span></label>
+      <div class="f"><label for="s-reply">お客様が返信したときの宛先（空欄なら ${esc(G.mail_from)}）</label><input id="s-reply" type="email" maxlength="190" value="${esc(G.mail_reply_to)}"></div>
       <button class="btn">保存する</button></form>
     <form id="lineform" class="card"><h2>LINE（社内通知）</h2>
       ${secret('s-ltoken', 'チャネルアクセストークン（長期）', G.line_token, 'LINE Developers の「Messaging API設定」の一番下にあります。')}
@@ -186,7 +196,7 @@
       <p class="note">最後のLINE通知：${last('notify_line')}<br>最後のメール通知：${last('notify_mail')}<br>定期処理の最終実行：${esc(G.cron || 'まだ動いていません')}</p></section>
     <form id="rezioform" class="card"><h2>Rezio（予約の取り込み）</h2>
       ${secret('s-rstore', 'ストアUUID', G.rezio_store, '')}${secret('s-rkey', 'APIキー', G.rezio_key, 'Rezio の管理画面「マイプラン → APIキー」にあります。')}
-      <p class="note">最後の取り込み：${last('rezio_sync')}</p><button class="btn">保存する</button></form>
+      <p class="note">30分ごとに、参加日が今日から60日先までの予約を取り込みます。最後の取り込み：${last('rezio_sync')}</p><button class="btn">保存する</button> <button type="button" class="btn line" data-act="rezio">いますぐ取り込む</button></form>
     <form id="pwform" class="card"><h2>管理画面のパスワード</h2>
       <div class="f"><label for="pw-old">いまのパスワード</label><input id="pw-old" type="password" autocomplete="current-password" required></div>
       <div class="f"><label for="pw-new">新しいパスワード（8文字以上）</label><input id="pw-new" type="password" autocomplete="new-password" minlength="8" required></div>
@@ -244,7 +254,7 @@
   async function act(fn, done) {
     try { await fn(); if (done) UI.toast(done); } catch (e) {
       if (e.message === 'login') return;
-      UI.toast({ dup: 'この予約番号は登録済みです', pax: '提出済みの人数より少なくはできません', invalid: '入力内容をご確認ください', not_set: 'まだ設定されていません', line_400: 'LINEに送れませんでした（グループかトークンをご確認ください）', line_401: 'LINEのトークンが正しくありません', mail: 'メールを送れませんでした', bad_login: 'パスワードが違います', short: 'パスワードは8文字以上にしてください' }[e.code] || 'うまくいきませんでした。もう一度お試しください');
+      UI.toast({ dup: 'この予約番号は登録済みです', pax: '提出済みの人数より少なくはできません', invalid: '入力内容をご確認ください', not_set: 'まだ設定されていません', line_400: 'LINEに送れませんでした（グループかトークンをご確認ください）', line_401: 'LINEのトークンが正しくありません', mail: 'メールを送れませんでした', bad_login: 'パスワードが違います', short: 'パスワードは8文字以上にしてください', no_email: 'メールアドレスがありません', test_only: 'テスト用サイトでは、管理画面で登録した予約にだけ送ります' }[e.code] || 'うまくいきませんでした。もう一度お試しください');
     }
   }
   app.addEventListener('click', ev => {
@@ -270,6 +280,8 @@
     else if (d.act === 'print') print();
     else if (d.act === 'close') $('#dlg').close();
     else if (d.act === 'edit') editDialog(b);
+    else if (d.act === 'invite') act(async () => { await call('invite', { id: b.id }); await refresh(true); }, '案内メールを送りました');
+    else if (d.act === 'rezio') { el.disabled = true; act(async () => { try { const r = await call('rezio_sync', {}); UI.toast(`取り込みました（新しい予約 ${r.added}件・変更 ${r.updated}件・キャンセル ${r.cancelled}件）`); } finally { await openTab('set'); } }); }
     else if (d.act === 'copyhook') UI.copy(SV.settings.webhook, 'コピーしました');
     else if (d.act === 'cleargroup') { if (confirm('通知を送るグループを選び直しますか？')) act(async () => { await call('settings', { clear: ['line_group_id'] }); await openTab('set'); }, '選び直せるようにしました'); }
     else if (d.act === 'logout') act(async () => { await call('logout', {}); SV.staff = null; loginView(); });
@@ -295,7 +307,7 @@
       Store.save(db); S.tab = 'list'; S.ref = ref; S.sendOpen = true; render(); UI.toast('登録しました。案内文をお客様に送れます'); narrow();
       return;
     }
-    if (id === 'setform') act(async () => { await call('settings', { instructors: v('#s-inst'), notify_emails: v('#s-mail') }); await openTab('set'); }, '保存しました');
+    if (id === 'setform') act(async () => { await call('settings', { instructors: v('#s-inst'), notify_emails: v('#s-mail'), guest_mail: $('#s-guest').checked ? '1' : '0', mail_reply_to: v('#s-reply') }); await openTab('set'); }, '保存しました');
     else if (id === 'lineform') act(async () => { await call('settings', { line_token: v('#s-ltoken'), line_secret: v('#s-lsecret') }); await openTab('set'); }, '保存しました');
     else if (id === 'rezioform') act(async () => { await call('settings', { rezio_store: v('#s-rstore'), rezio_key: v('#s-rkey') }); await openTab('set'); }, '保存しました');
     else if (id === 'pwform') act(async () => { await call('password', { old: $('#pw-old').value, new: $('#pw-new').value }); $('#pwform').reset(); }, 'パスワードを変更しました');

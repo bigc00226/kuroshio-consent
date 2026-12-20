@@ -187,9 +187,9 @@
       <div class="f"><label for="s-reply">お客様が返信したときの宛先（空欄なら ${esc(G.mail_from)}）</label><input id="s-reply" type="email" maxlength="190" value="${esc(G.mail_reply_to)}"></div>
       <button class="btn">保存する</button></form>
     <form id="lineform" class="card"><h2>LINE（社内通知）</h2>
-      ${secret('s-ltoken', 'チャネルアクセストークン（長期）', G.line_token, 'LINE Developers の「Messaging API設定」の一番下にあります。')}
-      ${secret('s-lsecret', 'チャネルシークレット', G.line_secret, 'LINE Developers の「チャネル基本設定」にあります。')}
-      <div class="f"><span class="lbl">Webhook URL（LINE Developers に貼り付けます）</span><p><code>${esc(G.webhook)}</code> <button type="button" class="link" data-act="copyhook">コピー</button></p></div>
+      ${secret('s-ltoken', 'チャネルアクセストークン（長期）', G.line_token, 'LINE Developers の「Messaging API設定」タブの一番下で発行します。')}
+      ${secret('s-lsecret', 'チャネルシークレット', G.line_secret, 'LINE Official Account Manager の「設定」→「Messaging API」にある「Channel secret」です。')}
+      <div class="f"><span class="lbl">Webhook URL（LINE の「Messaging API」の設定に貼り付けます）</span><p><code>${esc(G.webhook)}</code> <button type="button" class="link" data-act="copyhook">コピー</button></p></div>
       <div class="f"><span class="lbl">通知を送るグループ　${on(G.line_group)}</span><p class="note">設定のあと、通知を受け取るLINEグループで「通知設定」と送信すると、そのグループに決まります。${G.line_group ? ' <button type="button" class="link" data-act="cleargroup">グループを選び直す</button>' : ''}</p></div>
       <button class="btn">保存する</button></form>
     <section class="card"><h2>通知のテスト</h2><p>いますぐテストの通知を1通送ります。</p><button type="button" class="btn line" data-test="line">LINEに送る</button> <button type="button" class="btn line" data-test="mail">メールに送る</button>

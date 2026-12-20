@@ -100,8 +100,9 @@
     if (byAge) out.push({ code: '年齢', t: '51～59 歲', ja: '51〜59歳（全メニューで診断書が必要）' });
     CONTENT.medical.questions.forEach((x, i) => {
       if (!q[i]) return;
-      if (x.doctor) out.push({ code: `問${i + 1}`, t: x.t, ja: x.ja });
-      if (x.to) box[x.to].forEach((v, j) => { if (v) { const it = CONTENT.medical.boxes[x.to].items[j]; out.push({ code: `欄目${x.to}`, t: it[0], ja: it[1] }); } });
+      const H = CONTENT.medical.hans;
+      if (x.doctor) out.push({ code: `問${i + 1}`, t: x.t, ja: x.ja, st: H && H.q[i] });
+      if (x.to) box[x.to].forEach((v, j) => { if (v) { const it = CONTENT.medical.boxes[x.to].items[j]; out.push({ code: `欄目${x.to}`, t: it[0], ja: it[1], st: H && H.boxes[x.to].items[j] }); } });
     });
     return out;
   }

@@ -66,7 +66,7 @@
   // byAge：51〜59歳で、年齢だけで診断書が必要なとき
   function medAnswers(q, box, byAge) {
     const rs = Store.reasons(q, box, byAge);
-    return rs.length ? `<ul class="reasons">${rs.map(r => `<li><b>${r.code}</b> ${esc(I18N.lang === 'ja' ? r.ja : r.t)}</li>`).join('')}</ul>` : `<p>${esc(t('allNo'))}</p>`;
+    return rs.length ? `<ul class="reasons">${rs.map(r => `<li><b>${r.code}</b> ${esc(I18N.lang === 'ja' ? r.ja : I18N.lang === 'hans' && r.st ? r.st : r.t)}</li>`).join('')}</ul>` : `<p>${esc(t('allNo'))}</p>`;
   }
 
   // ---- 署名欄 ----

@@ -97,12 +97,13 @@
   const left = () => S.q.filter(v => v === null).length + opened().reduce((n, k) => n + S.box[k].filter(v => v === null).length, 0);
   function health() {
     // 日本語を選んだときは日本語訳を大きく出し、公式の繁体字の原文を下に小さく添えます
-    const M = CONTENT.medical, ja = I18N.lang === 'ja', two = (j, o) => (ja ? `${esc(j)}<small>${esc(t('original'))}：${esc(o)}</small>` : esc(o));
+    // 日本語は参考訳、简体は機械変換した簡体字で表示し、公式の繁体字の原文を小さく添えます
+    const M = CONTENT.medical, ja = I18N.lang === 'ja', H = I18N.lang === 'hans' && M.hans, two = (j, o) => (ja || H ? `${esc(j)}<small>${esc(t('original'))}：${esc(o)}</small>` : esc(o));
     S.q[1] = senior(); // 2番（45歳）は生年月日から決まります
     const n = left(), rs = Store.reasons(S.q.map(Boolean), Object.fromEntries(Object.entries(S.box).map(([k, a]) => [k, a.map(Boolean)])), ass().certByAge);
-    return `<p class="note">${esc(t('officialQ'))}</p><details class="intro"><summary>${esc(t('intro'))}</summary><p>${esc(ja ? M.ja.intro : M.intro)}</p></details><p><b>${esc(ja ? M.ja.women : M.women)}</b></p>
-      <ol class="qs">${M.questions.map((x, i) => `<li data-f="q${i}"><p>${two(x.jt, x.t)}</p>${yn(`data-q="${i}"`, S.q[i], i === 1)}${i === 1 ? `<p class="auto">${esc(t('autoAge', { a: age() }))}</p>` : ''}
-        ${x.to && S.q[i] ? `<div class="box"><h3>${esc(ja ? M.boxes[x.to].jt : M.boxes[x.to].t)}</h3><ul>${M.boxes[x.to].items.map((it, j) => `<li data-f="${x.to}${j}"><p>${two(it[2], it[0])}</p>${yn(`data-b="${x.to}" data-j="${j}"`, S.box[x.to][j])}</li>`).join('')}</ul></div>` : ''}</li>`).join('')}</ol>
+    return `<p class="note">${esc(t('officialQ'))}</p><details class="intro"><summary>${esc(t('intro'))}</summary><p>${esc(ja ? M.ja.intro : H ? H.intro : M.intro)}</p></details><p><b>${esc(ja ? M.ja.women : H ? H.women : M.women)}</b></p>
+      <ol class="qs">${M.questions.map((x, i) => `<li data-f="q${i}"><p>${two(H ? H.q[i] : x.jt, x.t)}</p>${yn(`data-q="${i}"`, S.q[i], i === 1)}${i === 1 ? `<p class="auto">${esc(t('autoAge', { a: age() }))}</p>` : ''}
+        ${x.to && S.q[i] ? `<div class="box"><h3>${esc(ja ? M.boxes[x.to].jt : H ? H.boxes[x.to].t : M.boxes[x.to].t)}</h3><ul>${M.boxes[x.to].items.map((it, j) => `<li data-f="${x.to}${j}"><p>${two(H ? H.boxes[x.to].items[j] : it[2], it[0])}</p>${yn(`data-b="${x.to}" data-j="${j}"`, S.box[x.to][j])}</li>`).join('')}</ul></div>` : ''}</li>`).join('')}</ol>
       <div class="judge ${rs.length ? 'warn' : n ? '' : 'ok'}" role="status">${rs.length ? `<b>${esc(t('needDoctor'))}</b><span>${esc(t('needDoctorLead'))}</span>` : n ? esc(t('left', { n })) : `<b>${esc(t('okDoctor'))}</b>`}</div>${rs.length && n ? `<p class="note">${esc(t('left', { n }))}</p>` : ''}`;
   }
 

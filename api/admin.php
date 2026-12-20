@@ -93,7 +93,7 @@ if ($a === 'data' && $m === 'GET') {
         $out[] = [
             'id' => (int)$b['id'], 'ref' => $b['ref'], 'source' => $b['source'], 'channel' => (string)$b['channel'], 'leader' => (string)$b['leader_name'],
             'email' => (string)$b['leader_email'], 'tel' => (string)$b['leader_tel'], 'lang' => $b['lang'],
-            'date' => $b['date'], 'time' => $b['time'] ? substr($b['time'], 0, 5) : '', 'course' => $b['menu_kind'], 'menu' => (string)$b['product_name'],
+            'date' => $b['date'], 'time' => $b['time'] ? substr($b['time'], 0, 5) : '', 'course' => $b['menu_kind'], 'menu' => (string)$b['product_name'], 'label' => Board::menu($b),
             'option' => (string)$b['option_name'], 'pax' => (int)$b['pax'], 'status' => $b['status'], 'url' => Board::joinUrl($b), 'members' => $members,
             'urlSentAt' => App::iso($b['url_sent_at']),
         ];

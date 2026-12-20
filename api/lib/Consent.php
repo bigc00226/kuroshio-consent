@@ -53,7 +53,7 @@ final class Consent
             'date' => $b['date'],
             'time' => $b['time'] ? substr($b['time'], 0, 5) : '',
             'course' => self::course($b),
-            'menu' => (string)$b['product_name'],
+            'menu' => Board::menu($b),
             'option' => (string)$b['option_name'],
             'pax' => (int)$b['pax'],
             'submitted' => self::activeCount((int)$b['id']),
@@ -162,7 +162,7 @@ final class Consent
         return [
             'booking' => [
                 'ref' => $b['ref'], 'date' => $b['date'], 'time' => $b['time'] ? substr($b['time'], 0, 5) : '',
-                'course' => self::course($b), 'menu' => (string)$b['product_name'], 'option' => (string)$b['option_name'],
+                'course' => self::course($b), 'menu' => Board::menu($b), 'option' => (string)$b['option_name'],
             ],
             'instructors' => App::setting('instructors'),
             'entry' => [

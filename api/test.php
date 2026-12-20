@@ -60,6 +60,7 @@ header('Cache-Control: no-store');
 </section>
 <?php endforeach; ?>
 <form method="post"><button class="btn line wide">テスト用の予約を2件作る（スノーケル・体験ダイビング）</button></form>
+<p><a class="btn line wide" href="../admin.html">お店の管理画面を開く（ログインが必要）</a></p>
 <p class="note">定期処理の最終実行：<?= $beat ? $h($beat) : 'まだ動いていません' ?></p>
 </main>
 </body>

@@ -11,6 +11,9 @@ define('PRIV', ROOT . '/_private');
 require __DIR__ . '/lib/Rules.php';
 require __DIR__ . '/lib/App.php';
 require __DIR__ . '/lib/Consent.php';
+require __DIR__ . '/lib/Mailer.php';
+require __DIR__ . '/lib/Board.php';
+require __DIR__ . '/lib/Staff.php';
 
 set_exception_handler(function (Throwable $e) {
     App::errorLog($e);

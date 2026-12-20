@@ -47,7 +47,7 @@ CREATE TABLE participants (
   is_minor      TINYINT(1)   NOT NULL,
   needs_cert    TINYINT(1)   NOT NULL,                 -- 診断書が必要
   cert_reasons  VARCHAR(200) NULL,                     -- 'Q3,B2,AGE' など
-  cert_status   ENUM('none','waiting','received','ok') NOT NULL DEFAULT 'none',
+  cert_status   ENUM('none','waiting','received','ok','ng') NOT NULL DEFAULT 'none', -- ng：診断書を見て参加不可にした
   guardian_status ENUM('none','waiting','signed') NOT NULL DEFAULT 'none',
   health_bad    TINYINT(1)   NOT NULL DEFAULT 0,       -- 自社同意書の「健康状態：不良」
   anxiety       VARCHAR(200) NULL,                     -- 不安な点（当日の一覧に出す）
@@ -139,11 +139,12 @@ INSERT INTO settings (name, value, is_secret) VALUES
   ('notify_emails', '', 0),
   ('line_group_id', '', 1),
   ('line_token',    '', 1),
+  ('line_secret',   '', 1),
   ('rezio_store',   '', 1),
   ('rezio_key',     '', 1),
   ('keep_years',    '3', 0),
   ('mail_from',     'info@heichaodive.com', 0),
-  ('schema_version', '2', 0);
+  ('schema_version', '3', 0);
 
 -- 記録（通知の送信、管理画面での閲覧・操作）
 CREATE TABLE logs (

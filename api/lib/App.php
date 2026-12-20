@@ -4,7 +4,7 @@
 
 final class App
 {
-    const SCHEMA_VERSION = 2;
+    const SCHEMA_VERSION = 3;
 
     private static $config = null;
     private static $pdo = null;
@@ -81,6 +81,9 @@ final class App
     {
         // v2：ライセンスカードの写真、医師に見せる体調申告書のPDFを保存できるようにする
         $db->exec("ALTER TABLE files MODIFY kind ENUM('signed_pdf','cert','license','medical_pdf') NOT NULL");
+        // v3：診断書を見て「参加不可」にできるようにする。LINE の署名確認用の鍵
+        $db->exec("ALTER TABLE participants MODIFY cert_status ENUM('none','waiting','received','ok','ng') NOT NULL DEFAULT 'none'");
+        $db->exec("INSERT IGNORE INTO settings (name, value, is_secret) VALUES ('line_secret', '', 1)");
         $db->exec("UPDATE settings SET value = '" . self::SCHEMA_VERSION . "' WHERE name = 'schema_version'");
     }
 
@@ -111,12 +114,55 @@ final class App
         return is_string($s) && preg_match('/^[a-f0-9]{32}$/', $s) === 1;
     }
 
+    // 設定の値。秘密の値（LINE・Rezio の鍵）は暗号化して保存しているので、ここで戻す
     public static function setting(string $name, string $default = ''): string
     {
-        $st = self::db()->prepare('SELECT value FROM settings WHERE name = ?');
+        $st = self::db()->prepare('SELECT value, is_secret FROM settings WHERE name = ?');
         $st->execute([$name]);
-        $v = $st->fetchColumn();
-        return $v === false ? $default : (string)$v;
+        $r = $st->fetch();
+        if (!$r) return $default;
+        $v = (string)$r['value'];
+        return $r['is_secret'] ? self::decrypt($v) : $v;
+    }
+
+    public static function setSetting(string $name, string $value): void
+    {
+        $st = self::db()->prepare('SELECT is_secret FROM settings WHERE name = ?');
+        $st->execute([$name]);
+        $secret = $st->fetchColumn();
+        if ($secret === false) {
+            self::db()->prepare('INSERT INTO settings (name, value, is_secret) VALUES (?, ?, 0)')->execute([$name, $value]);
+            return;
+        }
+        if ($secret && $value !== '') $value = self::encrypt($value);
+        self::db()->prepare('UPDATE settings SET value = ? WHERE name = ?')->execute([$value, $name]);
+    }
+
+    // 暗号化の鍵は config.php の secret_key（DB とは別の場所）。無ければそのまま保存する
+    private static function cryptKey(): ?string
+    {
+        $k = (string)(self::config()['secret_key'] ?? '');
+        return ($k !== '' && function_exists('openssl_encrypt')) ? hash('sha256', $k, true) : null;
+    }
+
+    public static function encrypt(string $plain): string
+    {
+        $k = self::cryptKey();
+        if ($k === null) return $plain;
+        $iv = random_bytes(12);
+        $tag = '';
+        $c = openssl_encrypt($plain, 'aes-256-gcm', $k, OPENSSL_RAW_DATA, $iv, $tag);
+        return 'enc:' . base64_encode($iv . $tag . $c);
+    }
+
+    public static function decrypt(string $v): string
+    {
+        if (strpos($v, 'enc:') !== 0) return $v;
+        $k = self::cryptKey();
+        $raw = base64_decode(substr($v, 4), true);
+        if ($k === null || $raw === false || strlen($raw) < 29) return '';
+        $p = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', $k, OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+        return $p === false ? '' : $p;
     }
 
     // ---- 返し方 ----

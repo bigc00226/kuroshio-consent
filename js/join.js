@@ -86,7 +86,7 @@
       <div id="cert" ${has ? '' : 'hidden'}><div class="f" data-f="lic"><p class="lbl">${esc(t('licPhoto'))}</p><p class="note">${esc(t('licLead'))}</p>
         <div><label class="drop ${S.lic ? 'has' : ''}">${S.lic ? `<img src="${S.lic}" alt="">` : ''}<span>${esc(t(S.lic ? 'licRetake' : 'licTake'))}</span><input type="file" accept="image/*" id="licFile"></label></div></div>
         ${radio('level', ['OW', 'AOW', 'RES', 'DM'].map(x => [x, x]))}${inp('lastDive', { type: 'month' })}</div>
-      <div class="f" data-f="flight"><label for="flight">${esc(t('flight'))}</label><input id="flight" data-k="flight" type="datetime-local" value="${noFly ? '' : esc(S.p.flight)}" ${noFly ? 'disabled' : ''}>
+      <div class="f" data-f="flight"><label for="flight">${esc(t('flight'))}</label><p class="note">${esc(t('flightNote')).replace(/\n/g, '<br>')}</p><input id="flight" data-k="flight" type="datetime-local" value="${noFly ? '' : esc(S.p.flight)}" ${noFly ? 'disabled' : ''}>
         <div><label class="check"><input type="checkbox" id="flightNone" ${noFly ? 'checked' : ''}><span>${esc(t('flightNone'))}</span></label></div></div>${multi('anx')}${multi('improve')}${multi('future')}
       <h2>${esc(t('shopTitle'))}</h2><div class="doc"><p>${esc(CONTENT.shopClause)}</p></div>
       <div data-f="shop"><label class="check"><input type="checkbox" id="shopAgree" ${S.signed.shop ? 'checked' : ''}><span>${esc(t('shopAgree'))}</span></label></div>`;

@@ -73,6 +73,7 @@
   // お客様への記入のご案内メール（サーバーのみ）
   function mailLine(b) {
     if (!b.email) return '<p class="sub">代表者のメールアドレスがないため、案内メールは送りません。下の案内文をLINEなどでお送りください。</p>';
+    if (SV.env !== 'live' && b.source !== 'manual') return `<p class="sub">案内メール（${esc(b.email)}）：テスト用のサイトのため、Rezioのお客様には送りません（本番のサイトでは自動で送ります）</p>`;
     const at = b.urlSentAt, failed = at && at.startsWith('1000-');
     const st = !at ? '<b>まもなく送ります</b>（5分ごとに送信。夜21時〜朝8時は送りません）' : failed ? '<b class="warnt">送れませんでした</b>' : `送信済み ${stamp(at)}`;
     const btn = SV.env === 'live' || b.source === 'manual' ? ` <button type="button" class="link" data-act="invite">${at ? 'もう一度送る' : 'いますぐ送る'}</button>` : '';

@@ -87,7 +87,9 @@ final class Guest
         $db = App::db();
         $today = App::today();
         // 1. 記入のご案内
-        $st = $db->prepare("SELECT * FROM bookings WHERE status = 'active' AND url_sent_at IS NULL AND leader_email IS NOT NULL AND leader_email <> '' AND date >= ? ORDER BY id LIMIT 20");
+        // テスト用サイトでは送れる予約（手入力）だけを選ぶ。送らない予約で20件の枠が埋まらないように
+        $only = App::env() === 'live' ? '' : " AND source = 'manual'";
+        $st = $db->prepare("SELECT * FROM bookings WHERE status = 'active' AND url_sent_at IS NULL AND leader_email IS NOT NULL AND leader_email <> '' AND date >= ?$only ORDER BY id LIMIT 20");
         $st->execute([$today]);
         foreach ($st->fetchAll() as $b) {
             if (self::allowed($b) && self::sendInvite($b)) $out['invite']++;

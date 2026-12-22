@@ -132,7 +132,7 @@
     const wait = c.todo.includes('guardian'), cert = c.cert;
     return `<main class="wrap"><div class="donehead"><span class="stamp" aria-hidden="true">✓</span><h1>${esc(t('doneTitle'))}</h1><p>${esc(t('doneLead', { name: e.p.name }))}</p></div>
       ${wait ? `<section class="todo"><h2>${esc(t('nextG'))}</h2><p>${esc(t('nextGLead'))}</p><button type="button" class="btn wide" data-act="copyG">${esc(t('copyG'))}</button><a class="btn line wide" href="${esc(linkG(m))}">${esc(t('openGuardian'))}</a></section>` : ''}
-      ${cert === 'waiting' ? `<section class="todo"><h2>${esc(t('nextC'))}</h2><p>${esc(t('nextCLead'))}</p><p class="note">${esc(t('cRule'))}</p>${UI.medAnswers(e.q, e.box, c.reasons.some(x => x.code === '年齢'))}<button type="button" class="btn wide" data-act="medpdf">${esc(t('medPdf'))}</button><button type="button" class="btn line wide" data-act="copyC">${esc(t('copyC'))}</button><a class="btn line wide" href="${esc(linkC(m))}">${esc(t('openCert'))}</a></section>` : ''}
+      ${cert === 'waiting' ? `<section class="todo"><h2>${esc(t('nextC'))}</h2><p>${esc(t('nextCLead'))}</p><p class="note">${esc(t('cRule'))}</p>${UI.medAnswers(e.q, e.box, c.reasons.some(x => x.code === '年齢'))}<a class="btn wide" href="assets/cert-sample-full.jpg?v=1222" target="_blank" rel="noopener">${esc(t('medPdf'))}</a><button type="button" class="btn line wide" data-act="copyC">${esc(t('copyC'))}</button><a class="btn line wide" href="${esc(linkC(m))}">${esc(t('openCert'))}</a></section>` : ''}
       ${cert === 'received' ? `<p class="sample">${esc(t('cDone'))}</p>` : cert === 'ok' ? `<p class="sample">${esc(t('cOk'))}</p>` : cert === 'ng' ? `<p class="sample">${esc(t('cNg'))}</p>` : ''}
       <button type="button" class="btn line wide" data-act="pdf">${esc(t('pdf'))}</button><button type="button" class="link center" data-act="top">${esc(t('backRoster'))}</button></main>`;
   }
@@ -233,7 +233,6 @@
     else if (d.act === 'copyG') UI.copy(linkG(S.m));
     else if (d.act === 'copyC') UI.copy(linkC(S.m));
     else if (d.act === 'pdf') UI.openPdf(el, () => Pdf.all(S.m, S.b, inst()), Api.ON && S.m.owner && Api.pdfUrl('o', S.m.owner));
-    else if (d.act === 'medpdf') UI.openPdf(el, () => Pdf.medical(S.m, S.b, inst()), Api.ON && S.m.owner && Api.pdfUrl('o', S.m.owner, true));
   });
   app.addEventListener('input', ev => {
     const el = ev.target, d = el.dataset;

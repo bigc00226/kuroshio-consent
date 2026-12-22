@@ -15,7 +15,7 @@
       return;
     }
     const c = r && Store.check(r.m, r.b), st = c && c.cert;
-    const pdf = `<button type="button" class="btn line wide" data-act="medpdf">${esc(t('medPdf'))}</button>`;
+    const pdf = `<a class="btn line wide" href="assets/cert-sample-full.jpg?v=1222" target="_blank" rel="noopener">${esc(t('medPdf'))}</a>`;
     app.innerHTML = UI.header() + `<main class="wrap form"><h1>${esc(t('cTitle'))}</h1>${!r ? `<p>${esc(t('notFound'))}</p>`
       : `<dl class="sum"><div><dt>${esc(t('gFor'))}</dt><dd>${esc(e.p.name)}　${esc(e.p.roma)}</dd></div></dl>${!st ? `<p class="sample">${esc(t('cNone'))}</p>`
         : st === 'waiting' ? `<p>${esc(t('cLead'))}</p><p class="note">${esc(t('due', { d: UI.day(r.b.date) }))}</p><h2>${esc(t('medSummary'))}</h2>${UI.medAnswers(e.q, e.box, Rules.assess({ birth: e.p.birth, date: r.b.date, course: r.b.course }).certByAge)}${pdf}
@@ -47,7 +47,6 @@
     const el = ev.target.closest('button'); if (!el) return;
     if (el.dataset.lang) { I18N.set(el.dataset.lang); render(); }
     else if (busy) return;
-    else if (el.dataset.act === 'medpdf') UI.openPdf(el, () => Pdf.medical(r.m, r.b, inst), Api.ON && Api.pdfUrl('c', C_KEY, true));
     else if (el.dataset.act === 'send' && photo) {
       if (Api.ON) return sendServer();
       e.cert = { status: 'received', photo, receivedAt: UI.now() }; if (r.local) Store.save(db); render(); scrollTo(0, 0);

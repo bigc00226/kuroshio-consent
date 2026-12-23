@@ -45,7 +45,7 @@
   function start(resume) {
     const d = resume && readDraft(); fresh();
     if (d && typeof d === 'object') {
-      S.p = Object.assign(Store.blankProfile(), d.p || {}); ['anx', 'improve', 'future'].forEach(k => { if (!Array.isArray(S.p[k])) S.p[k] = []; });
+      S.p = Store.blankProfile(); Object.entries(d.p || {}).forEach(([k, v]) => { if (v !== null && v !== undefined && typeof v === typeof S.p[k]) S.p[k] = v; }); ['anx', 'improve', 'future'].forEach(k => { if (!Array.isArray(S.p[k])) S.p[k] = []; });
       if (Array.isArray(d.q) && d.q.length === 10) S.q = d.q;
       S.box = Object.assign(Store.blankBoxes(null), d.box || {}); S.sig = d.sig || ''; S.lic = d.lic || ''; S.signed = d.signed || {};
       S.g = Object.assign({ mode: '', name: '', rel: '', sig: '', read: {} }, d.g || {}); S.g.read = S.g.read || {}; S.step = +d.step || 0;
@@ -55,10 +55,13 @@
   }
   // スマートフォンの「戻る」で、ページを離れずに1つ前の手順へ
   window.addEventListener('popstate', () => {
-    if (S.view !== 'form' || busy) return;
+    if (S.view !== 'form') return;
+    if (busy) { try { history.pushState({ form: 1 }, ''); } catch (e) { /* 古いブラウザ */ } return; } // 送信中は動かさない
     if (S.step) { S.step--; saveDraft(); render(); } else { S.view = 'top'; render(); return; }
     try { history.pushState({ form: 1 }, ''); } catch (e) { /* 古いブラウザ */ }
   });
+  // 画面のボタンで記入を終えたとき：「戻る」用に足した履歴を1つ戻しておく（「戻る」を2回押さなくてよいように）
+  const leaveForm = () => { try { if (history.state && history.state.form) history.back(); } catch (e) { /* 古いブラウザ */ } };
   const saveDraft = () => { if (S.view === 'form') try { localStorage.setItem(draftKey(), JSON.stringify({ p: S.p, q: S.q, box: S.box, sig: S.sig, lic: S.lic, signed: S.signed, g: S.g, step: S.step })); } catch (e) { /* 保存できないブラウザ */ } };
 
   // ---- 予約のページ ----  同行者には人数だけを見せ、名前や病歴は出しません
@@ -206,7 +209,7 @@
       Api.addOwn(K, m);
       try { localStorage.removeItem(draftKey()); } catch (e) { /* 下書きなし */ }
       S.b.submitted = r.submitted; S.b.members.forEach((x, i) => { x.entry = i < r.submitted ? { placeholder: true } : null; });
-      busy = false; open(m);
+      busy = false; open(m); leaveForm();
     } catch (e) {
       busy = false; render(true);
       UI.toast(e.code === 'full' ? t('fullNg') : e.code === 'not_eligible' ? ngText(e.data.reason) : e.code === 'closed' ? t('closed') : e.code === 'cancelled' ? t('cancelled') : e.code === 'network' ? t('netErr') : t('sendErr'));
@@ -241,7 +244,7 @@
     else if (d.b) { S.box[d.b][+d.j] = d.v === '1'; saveDraft(); render(true); }
     else if (d.sign) { if (!S.sig) { S.step = steps().indexOf('sign'); render(); UI.toast(t('errSign')); return; } S.signed[d.sign] = UI.now(); saveDraft(); render(true); }
     else if (d.gmode) { S.g.mode = d.gmode; if (d.gmode === 'here' && !S.g.name) { S.g.name = S.p.emName; S.g.rel = S.p.emRel; } saveDraft(); render(true); }
-    else if (d.act === 'back') { if (S.step) { S.step--; saveDraft(); render(); } else { S.view = 'top'; render(); } }
+    else if (d.act === 'back') { if (S.step) { S.step--; saveDraft(); render(); } else { S.view = 'top'; render(); leaveForm(); } }
     else if (d.act === 'next') { const k = steps()[S.step], bad = errors(k); if (bad.length) return UI.showErrors(bad, k === 'sign' ? t('errSign') : bad[0].startsWith('sign-') ? t('errAgree') : k === 'profile' && age() !== null && !ass().ok ? ngText(ass().reason) : ''); if (k === 'review') submit(); else { S.step++; saveDraft(); render(); } }
     else if (d.act === 'start') start(false);
     else if (d.act === 'resume') start(true);

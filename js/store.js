@@ -116,6 +116,7 @@
     const r = { submitted: true, age: a.age, ok: a.ok, minor: a.minor, senior: a.senior, reasons: reasons(e.q, e.box, a.certByAge), todo: [], bad: e.p.health === 'bad' };
     r.doctor = a.doctor; // 病歴に加えて、51〜59歳は回答にかかわらず診断書が必要
     r.cert = r.doctor ? (e.cert && e.cert.status) || 'waiting' : null;
+    if (!a.ok) r.todo.push('ng'); // 参加日の変更などで、参加できない年齢・メニューになった
     if (r.minor && !(e.guardian && e.guardian.signedAt)) r.todo.push('guardian');
     if (r.cert && r.cert !== 'ok') r.todo.push(r.cert === 'waiting' ? 'cert' : r.cert);
     r.done = !r.todo.length;

@@ -102,9 +102,11 @@
       return c.toDataURL('image/png');
     };
     const at = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    canvas.addEventListener('pointerdown', e => { e.preventDefault(); const f = canvas.closest('.bad'); if (f) f.classList.remove('bad'); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* 古い端末 */ } if (img) img = null; line = [at(e)]; pts.push(line); draw(); });
+    canvas.addEventListener('pointerdown', e => { clearTimeout(small); e.preventDefault(); const f = canvas.closest('.bad'); if (f) f.classList.remove('bad'); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* 古い端末 */ } if (img) img = null; line = [at(e)]; pts.push(line); draw(); });
     canvas.addEventListener('pointermove', e => { if (line) { e.preventDefault(); line.push(at(e)); draw(); } });
-    const end = () => { if (line) { line = null; shown = png(); if (!shown && pts.length) toast(t('signSmall')); onChange(shown); } };
+    // 書き終わって少し待っても小さすぎるときだけ案内する（1画目で出さない）
+    let small = 0;
+    const end = () => { if (line) { line = null; shown = png(); onChange(shown); clearTimeout(small); if (!shown && pts.length) small = setTimeout(() => { if (!shown && pts.length && !line) toast(t('signSmall')); }, 1800); } };
     canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
     new ResizeObserver(draw).observe(box);
     if (shown) { const i = new Image(); i.onload = () => { img = i; draw(); }; i.src = shown; }

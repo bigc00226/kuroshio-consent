@@ -227,9 +227,17 @@ final class Consent
             $need = $cs !== 'none' ? 1 : 0; // 受け取った診断書の記録は残す
             $reasons = $a['reasons'] ? mb_substr(implode(',', $a['reasons']), 0, 200) : null;
             $minor = $a['minor'] ? 1 : 0;
-            if ((int)$a['age'] !== (int)$p['age'] || $need !== (int)$p['needs_cert'] || $cs !== $p['cert_status'] || $reasons !== $p['cert_reasons'] || $minor !== (int)$p['is_minor']) {
-                $db->prepare('UPDATE participants SET age = ?, is_minor = ?, needs_cert = ?, cert_status = ?, cert_reasons = ? WHERE id = ?')
-                    ->execute([$a['age'], $minor, $need, $cs, $reasons, $p['id']]);
+            // 新しく未成年になった方：保護者が離れた場所から署名できるリンクを作る
+            $gs = $p['guardian_status'];
+            if ($minor && $gs === 'none') {
+                $gs = 'waiting';
+                $db->prepare('INSERT INTO guardian_links (participant_id, url_key, expires_at) VALUES (?, ?, ?)')->execute([$p['id'], App::key(), self::linkExpiry($b)]);
+            }
+            if ((int)$a['age'] !== (int)$p['age'] || $need !== (int)$p['needs_cert'] || $cs !== $p['cert_status'] || $reasons !== $p['cert_reasons'] || $minor !== (int)$p['is_minor'] || $gs !== $p['guardian_status']) {
+                // 診断書が新しく必要になったら、診断書のご案内をもう一度送れるようにする
+                $mailAt = ($cs === 'waiting' && $p['cert_status'] !== 'waiting') ? null : $p['cert_mail_at'];
+                $db->prepare('UPDATE participants SET age = ?, is_minor = ?, needs_cert = ?, cert_status = ?, cert_reasons = ?, guardian_status = ?, cert_mail_at = ? WHERE id = ?')
+                    ->execute([$a['age'], $minor, $need, $cs, $reasons, $gs, $mailAt, $p['id']]);
                 App::log('reassess', 'participant:' . $p['id'], "age {$p['age']}->{$a['age']} cert {$p['cert_status']}->$cs");
             }
             if ($need && !(int)$p['has_link']) {

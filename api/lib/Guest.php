@@ -113,15 +113,14 @@ final class Guest
                 $db->prepare('UPDATE bookings SET remind_sent_at = ? WHERE id = ?')->execute([App::now(), $b['id']]);
             }
         }
-        // 3. 診断書のご案内（提出した本人のメールへ）
+        // 3. 診断書のご案内（提出した本人のメールへ）。自動メールが止めてあるときは、送ったことにせず後で送る
+        if (App::setting('guest_mail', '1') !== '1') return $out;
         $st = $db->query("SELECT p.*, b.date AS b_date, b.source AS b_source, b.lang AS b_lang, l.url_key AS c_key FROM participants p JOIN bookings b ON b.id = p.booking_id
-            JOIN cert_links l ON l.participant_id = p.id WHERE p.status = 'active' AND p.deleted_at IS NULL AND p.needs_cert = 1 AND p.cert_status = 'waiting' AND p.cert_mail_at IS NULL AND b.status = 'active' ORDER BY p.id LIMIT 20");
+            JOIN cert_links l ON l.participant_id = p.id WHERE p.status = 'active' AND p.deleted_at IS NULL AND p.needs_cert = 1 AND p.cert_status = 'waiting' AND p.cert_mail_at IS NULL AND b.status = 'active'" . str_replace('source', 'b.source', $only) . " ORDER BY p.id LIMIT 20");
         foreach ($st->fetchAll() as $p) {
             $prof = json_decode($p['profile_json'], true);
             $email = (string)($prof['email'] ?? '');
-            // 自動メールが止めてあるときは、送ったことにしない（オンにしたあとで送る）
-            if (!self::allowed(['source' => $p['b_source']])) continue;
-            $send = filter_var($email, FILTER_VALIDATE_EMAIL) && $p['b_date'] >= $today;
+            $send = filter_var($email, FILTER_VALIDATE_EMAIL) && $p['b_date'] >= $today && self::allowed(['source' => $p['b_source']]);
             if ($send) {
                 $t = self::T[self::lang($p['lang'])];
                 $v = ['name' => $p['name'], 'date' => self::date($p['b_date']), 'url' => Consent::linkUrl('certificate.html', 'c', $p['c_key']) . '&lang=' . self::lang($p['lang']),

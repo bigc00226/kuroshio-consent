@@ -60,9 +60,28 @@ final class Guest
         return App::env() === 'live' || $b['source'] === 'manual';
     }
 
-    private static function bookingVars(array $b): array
+    // Rezio の予約で日本の電話番号のとき（＝日本語）は、日本にお住まいの中国語圏の方もいるため、繁體と日本語を1通に並べて送る。
+    // 管理画面で登録した予約は、選んだ言語だけで送る
+    private static function langs(array $b): array
     {
         $l = self::lang($b['lang']);
+        return $l === 'ja' && $b['source'] === 'rezio' ? ['hant', 'ja'] : [$l];
+    }
+
+    // 件名と本文。2言語のときは、件名を「／」で、本文を線で区切って並べる（リンクはそれぞれの言語の画面で開く）
+    private static function compose(array $b, string $key, array $extra = []): array
+    {
+        $subj = $body = [];
+        foreach (self::langs($b) as $l) {
+            $v = self::bookingVars($b, $l) + $extra;
+            $subj[] = self::fill(self::T[$l][$key . '_s'], $v);
+            $body[] = self::fill(self::T[$l][$key], $v);
+        }
+        return [implode(' ／ ', $subj), implode("\n\n━━━━━━━━━━━━━━━━\n\n", $body)];
+    }
+
+    private static function bookingVars(array $b, string $l): array
+    {
         return ['leader' => $b['leader_name'] ?: ($l === 'ja' ? 'お客' : '貴賓'), 'date' => self::date($b['date']), 'time' => $b['time'] ? substr($b['time'], 0, 5) : '',
             'menu' => Board::menu($b), 'pax' => (int)$b['pax'], 'url' => Board::joinUrl($b) . '&lang=' . $l];
     }
@@ -70,9 +89,8 @@ final class Guest
     public static function sendInvite(array $b): bool
     {
         if (!self::allowed($b) || !$b['leader_email'] || $b['status'] !== 'active' || $b['date'] < App::today()) return false;
-        $t = self::T[self::lang($b['lang'])];
-        $v = self::bookingVars($b);
-        $ok = Mailer::send($b['leader_email'], self::fill($t['invite_s'], $v), self::fill($t['invite'], $v), App::setting('mail_reply_to'));
+        [$subject, $body] = self::compose($b, 'invite');
+        $ok = Mailer::send($b['leader_email'], $subject, $body, App::setting('mail_reply_to'));
         App::db()->prepare('UPDATE bookings SET url_sent_at = ? WHERE id = ?')->execute([$ok ? App::now() : '1000-01-01 00:00:00', $b['id']]);
         App::log('guest_invite', 'booking:' . $b['id'], $ok ? 'ok' : 'error');
         return $ok;
@@ -104,9 +122,8 @@ final class Guest
                 $rest = (int)$b['pax'] - Consent::activeCount((int)$b['id']);
                 $ok = true;
                 if ($rest > 0) {
-                    $t = self::T[self::lang($b['lang'])];
-                    $v = self::bookingVars($b) + ['rest' => $rest];
-                    $ok = Mailer::send($b['leader_email'], self::fill($t['remind_s'], $v), self::fill($t['remind'], $v), App::setting('mail_reply_to'));
+                    [$subject, $body] = self::compose($b, 'remind', ['rest' => $rest]);
+                    $ok = Mailer::send($b['leader_email'], $subject, $body, App::setting('mail_reply_to'));
                     App::log('guest_remind', 'booking:' . $b['id'], $ok ? 'ok' : 'error');
                     if ($ok) $out['remind']++;
                 }

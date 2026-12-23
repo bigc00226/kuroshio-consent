@@ -25,7 +25,7 @@ foreach ((array)($d['events'] ?? []) as $e) {
     if (!preg_match('/^C[0-9a-f]{32}$/', $gid)) continue;
     $type = (string)($e['type'] ?? '');
     $text = (string)($e['message']['text'] ?? '');
-    if ($type !== 'message' || strpos(preg_replace('/\s+/u', '', $text), '通知設定') === false) continue;
+    if ($type !== 'message' || !preg_match('/通知(設定|设定|设置)/u', preg_replace('/\s+/u', '', $text))) continue;
     if (App::setting('line_group_id') !== '') continue;
     App::setSetting('line_group_id', $gid);
     App::log('line_group', null, 'saved');

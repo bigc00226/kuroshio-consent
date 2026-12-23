@@ -15,6 +15,9 @@ if ($hm >= '12:00') $jobs[] = 'notify';
 if ($hm >= '03:00' && $hm < '03:05') $jobs[] = 'cleanup';
 
 App::db(); // 初回はここでテーブルが作られる
+// 前の回がまだ動いているときは何もしない（同じメールを二重に送らないため）
+$lock = fopen(App::dataDir() . '/cron.lock', 'c');
+if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) exit;
 file_put_contents(App::dataDir() . '/cron-last.txt', date('Y-m-d H:i:s') . '（PHP ' . PHP_VERSION . '）');
 $RUN = [
     'rezio' => function () { if (Rezio::configured()) Rezio::sync(); },

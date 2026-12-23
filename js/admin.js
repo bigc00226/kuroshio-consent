@@ -101,7 +101,13 @@
     b => `${b.leader} 您好：\n感谢您预约黑潮潜水（${md(b.date, 1)} ${b.time}，${b.members.length} 位）。\n请将以下链接转发给同行者，每位参加者在出发前各填写一份参加同意书。\n${link(b)}\n若健康问卷显示需要医师诊断，请尽早就医，并上传诊断书。`,
     b => `${b.leader} 様\nこの度は黒潮潜水をご予約いただき、ありがとうございます（${md(b.date)} ${b.time}、${b.members.length}名様）。\n下のリンクを同行の皆さまにお送りいただき、ご参加の方お一人ずつ、事前に同意書をご記入ください。\n${link(b)}\n体調申告で医師の診断が必要になった方は、お早めに受診のうえ、診断書をお送りください。`,
   ];
-  const remind = b => { const s = Store.stats(b); return `${b.leader} 您好：\n${md(b.date, 0)} 的潛水活動，${s.size} 位中還有 ${s.none} 位尚未填寫參加同意書。\n麻煩您將以下連結轉傳給還沒填寫的同行者，每人約需 5 分鐘。\n${link(b)}`; };
+  // 催促の文面：予約の言語（繁體・简体・日本語）で作る
+  const remind = b => {
+    const s = Store.stats(b), l = Math.max(0, ['hant', 'hans', 'ja'].indexOf(b.lang)), d = md(b.date, l);
+    return [`${b.leader} 您好：\n${d} 的潛水活動，${s.size} 位中還有 ${s.none} 位尚未填寫參加同意書。\n麻煩您將以下連結轉傳給還沒填寫的同行者，每人約需 5 分鐘。\n${link(b)}`,
+      `${b.leader} 您好：\n${d} 的潜水活动，${s.size} 位中还有 ${s.none} 位尚未填写参加同意书。\n麻烦您将以下链接转发给还没填写的同行者，每人约需 5 分钟。\n${link(b)}`,
+      `${b.leader} 様\n${d} のご参加について、${s.size}名中 ${s.none}名の参加同意書がまだ届いていません。\nお手数ですが、まだのご同行者様へ下のリンクをお送りください（お一人5分ほどです）。\n${link(b)}`][l];
+  };
   const invite = b => `<div class="invite"><div><div class="seg">${['繁體', '简体', '日本語'].map((l, i) => `<button type="button" data-mlang="${i}" aria-pressed="${S.lang === i}">${l}</button>`).join('')}</div><textarea id="msg" rows="8" readonly aria-label="案内文">${esc(MSG[S.lang](b))}</textarea><button type="button" class="btn small" data-act="msg">案内文をコピー</button> <a class="btn line small" href="${esc(link(b))}" target="_blank" rel="noopener">お客様の画面を開く</a></div><figure>${UI.qr(link(b))}<figcaption>当日の受付でも使えます</figcaption></figure></div>`;
 
   // ---- 当日の一覧（担当インストラクター用） ----
@@ -116,7 +122,7 @@
         return `<section class="dive"><h2>${esc(b.time)}　${esc(course(b))}<small>${esc(b.leader)} 様　${s.size}名中${s.submitted}名提出</small></h2>
           ${ms.length ? `<table><thead><tr><th>お名前・年齢</th><th>健康状態</th><th>病歴・診断書</th><th>不安な点</th></tr></thead><tbody>${ms.map(({ m, c }) => {
             const p = m.entry.p, cert = { waiting: '診断書待ち', received: '診断書の確認待ち', ok: '診断書 確認済み', ng: '参加不可' }[c.cert];
-            return `<tr class="${level(c) ? '' : 'hot'}"><td data-l="お名前"><b>${esc(p.name)}</b> ${c.age}歳${c.minor ? `<br><span class="tag ${c.todo.includes('guardian') ? 'k-guardian' : 'plain'}">未成年${c.todo.includes('guardian') ? '・保護者の署名待ち' : ''}</span>` : ''}</td><td data-l="健康状態">${c.bad ? '<span class="tag k-none">不良</span>' : '良好'}</td><td data-l="病歴・診断書">${c.doctor ? `${c.reasons.map(r => esc(r.ja)).join('、')}<br><span class="tag ${c.cert === 'ok' ? 'ok' : c.cert === 'ng' ? 'k-ng' : 'k-cert'}">${cert}</span>` : 'なし'}</td><td data-l="不安な点">${(p.anx || []).map(k => (I18N.OPT.anx[k] || [k, k, k])[J]).join('、') || 'なし'}</td></tr>`;
+            return `<tr class="${level(c) ? '' : 'hot'}"><td data-l="お名前"><b>${esc(p.name)}</b> ${c.age}歳${c.minor ? `<br><span class="tag ${c.todo.includes('guardian') ? 'k-guardian' : 'plain'}">未成年${c.todo.includes('guardian') ? '・保護者の署名待ち' : ''}</span>` : ''}</td><td data-l="健康状態">${c.bad ? '<span class="tag k-none">不良</span>' : '良好'}</td><td data-l="病歴・診断書">${c.doctor ? `${c.reasons.map(r => esc(r.ja)).join('、')}<br><span class="tag ${c.cert === 'ok' ? 'ok' : c.cert === 'ng' ? 'k-ng' : 'k-cert'}">${cert}</span>` : 'なし'}</td><td data-l="不安な点">${(p.anx || []).map(k => esc((I18N.OPT.anx[k] || [k, k, k])[J])).join('、') || 'なし'}</td></tr>`;
           }).join('')}</tbody></table>` : ''}${s.none ? `<p class="restline">未提出 ${s.none}名（当日、現場で記入すると、ここに表示されます）</p>` : ''}</section>`;
       }).join('')}`;
   }

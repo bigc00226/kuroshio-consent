@@ -97,7 +97,8 @@ final class Guest
         // 2. 未提出のご案内（参加日の3日前から、10:00以降に1回）
         if ($hm >= '10:00') {
             $st = $db->prepare("SELECT * FROM bookings WHERE status = 'active' AND remind_sent_at IS NULL AND url_sent_at IS NOT NULL AND url_sent_at > '1001-01-01' AND url_sent_at < ? AND leader_email IS NOT NULL AND date BETWEEN ? AND ? ORDER BY id LIMIT 20");
-            $st->execute([date('Y-m-d H:i:s', time() - 86400), $today, Board::addDays($today, 3)]);
+            // 参加日の当日は送らない（朝のツアーは10時には終わっているため）
+            $st->execute([date('Y-m-d H:i:s', time() - 86400), Board::addDays($today, 1), Board::addDays($today, 3)]);
             foreach ($st->fetchAll() as $b) {
                 if (!self::allowed($b)) continue;
                 $rest = (int)$b['pax'] - Consent::activeCount((int)$b['id']);
@@ -118,7 +119,9 @@ final class Guest
         foreach ($st->fetchAll() as $p) {
             $prof = json_decode($p['profile_json'], true);
             $email = (string)($prof['email'] ?? '');
-            $send = filter_var($email, FILTER_VALIDATE_EMAIL) && $p['b_date'] >= $today && self::allowed(['source' => $p['b_source']]);
+            // 自動メールが止めてあるときは、送ったことにしない（オンにしたあとで送る）
+            if (!self::allowed(['source' => $p['b_source']])) continue;
+            $send = filter_var($email, FILTER_VALIDATE_EMAIL) && $p['b_date'] >= $today;
             if ($send) {
                 $t = self::T[self::lang($p['lang'])];
                 $v = ['name' => $p['name'], 'date' => self::date($p['b_date']), 'url' => Consent::linkUrl('certificate.html', 'c', $p['c_key']) . '&lang=' . self::lang($p['lang']),

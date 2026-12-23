@@ -4,6 +4,9 @@ RewriteEngine On
 Options -Indexes
 DirectoryIndex index.php index.html
 
+# 無料SSLの更新（/.well-known/）は、そのまま通す
+RewriteRule ^\.well-known/ - [L]
+
 # http で開かれたら https へ
 RewriteCond %{HTTPS} !=on
 RewriteCond %{HTTP:X-Forwarded-Proto} !=https

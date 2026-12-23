@@ -49,7 +49,7 @@
     const b = S.b, n = Api.ON ? b.submitted : Store.stats(b).submitted, own = Api.ON ? Api.own(K) : b.members.filter(m => m.entry && mine().includes(m.id)), full = n >= b.members.length;
     return `<section class="trip"><h1>${esc(t('title'))}</h1><dl><div><dt>${esc(UI.menu(b))}</dt><dd>${UI.day(b.date)} ${esc(b.time)}</dd></div><div><dt>${esc(t('refNo'))}</dt><dd>${esc(b.ref)}</dd></div></dl>
       <div class="seats"><ol aria-hidden="true">${b.members.map(m => `<li class="${m.entry ? 'on' : ''}">${m.entry ? '✓' : ''}</li>`).join('')}</ol><p>${esc(t('progress', { n, m: b.members.length }))}</p></div></section>
-      <main class="wrap">${full ? `<p class="sample">${esc(t('full'))}</p>` : `<p>${esc(t('lead'))}</p>${readDraft() ? `<button type="button" class="btn wide" data-act="resume">${esc(t('draft'))}</button><button type="button" class="btn line wide" data-act="start">${esc(t('another'))}</button>` : `<button type="button" class="btn wide" data-act="start">${esc(t(own.length ? 'another' : 'start'))}</button>`}<button type="button" class="btn line wide" data-act="share">${esc(t('share'))}</button>`}
+      <main class="wrap">${full ? `<p class="sample">${esc(t('full'))}</p><p class="note">${esc(t('fixNote'))}</p>` : `<p>${esc(t('lead'))}</p>`}${readDraft() ? `<button type="button" class="btn wide" data-act="resume">${esc(t('draft'))}</button><button type="button" class="btn line wide" data-act="start">${esc(t(full ? 'fix' : 'another'))}</button>` : `<button type="button" class="btn ${full ? 'line ' : ''}wide" data-act="start">${esc(t(full ? 'fix' : own.length ? 'another' : 'start'))}</button>`}${full ? '' : `<button type="button" class="btn line wide" data-act="share">${esc(t('share'))}</button>`}
       ${own.length ? `<h2>${esc(t('here'))}</h2><ul class="roster">${own.map(m => `<li><button type="button" class="person" data-open="${m.id}"><b>${esc(m.entry.p.name)}</b><span>${esc(t('view'))}</span><i aria-hidden="true">›</i></button></li>`).join('')}</ul>` : ''}</main>`;
   }
   const lookup = () => `<main class="wrap"><h1>${esc(t('title'))}</h1><form id="find" class="f" data-f="ref"><label for="ref">${esc(t('askRef'))}</label><input id="ref" autocomplete="off" autocapitalize="characters" required><p class="err" hidden>${esc(t('refNg'))}</p><button class="btn wide">${esc(t('find'))}</button></form></main>`;
@@ -110,7 +110,7 @@
   const signStep = () => `<p>${esc(t('signLead'))}</p><div data-f="sig">${UI.padHtml('pad')}</div>`;
   function docStep(k) {
     const e = { q: S.q.map(Boolean), box: Object.fromEntries(Object.entries(S.box).map(([b, a]) => [b, a.map(Boolean)])) };
-    return `<p class="note">${esc(t('official'))}</p><div class="doc">${k === 'medical' ? `<p><b>${esc(t('medSummary'))}</b></p>${UI.medAnswers(e.q, e.box)}` : ''}${UI.docBody(k, S.p, inst())}<p class="ver">${esc(CONTENT[k].version)}</p></div>
+    return `<p class="note">${esc(t('official'))}</p><div class="doc">${k === 'medical' ? `<p><b>${esc(t('medSummary'))}</b></p>${UI.medAnswers(e.q, e.box, ass().certByAge)}` : ''}${UI.docBody(k, S.p, inst())}<p class="ver">${esc(CONTENT[k].version)}</p></div>
       <div class="signline ${S.signed[k] ? 'on' : ''}" data-f="sign-${k}"><span>${esc(t('signature'))}</span>${S.signed[k] ? `<img src="${S.sig}" alt="${esc(S.p.name)}"><em>${esc(t('signedAt', { t: UI.stamp(S.signed[k]) }))}</em>` : `<button type="button" class="btn sign" data-sign="${k}">${esc(t('agreeSign'))}</button>`}</div>`;
   }
   function guardian() {
@@ -132,7 +132,7 @@
     const wait = c.todo.includes('guardian'), cert = c.cert;
     return `<main class="wrap"><div class="donehead"><span class="stamp" aria-hidden="true">✓</span><h1>${esc(t('doneTitle'))}</h1><p>${esc(t('doneLead', { name: e.p.name }))}</p></div>
       ${wait ? `<section class="todo"><h2>${esc(t('nextG'))}</h2><p>${esc(t('nextGLead'))}</p><button type="button" class="btn wide" data-act="copyG">${esc(t('copyG'))}</button><a class="btn line wide" href="${esc(linkG(m))}">${esc(t('openGuardian'))}</a></section>` : ''}
-      ${cert === 'waiting' ? `<section class="todo"><h2>${esc(t('nextC'))}</h2><p>${esc(t('nextCLead'))}</p><p class="note">${esc(t('cRule'))}</p>${UI.medAnswers(e.q, e.box, c.reasons.some(x => x.code === '年齢'))}<a class="btn wide" href="assets/cert-sample-full.jpg?v=1222" target="_blank" rel="noopener">${esc(t('medPdf'))}</a><button type="button" class="btn line wide" data-act="copyC">${esc(t('copyC'))}</button><a class="btn line wide" href="${esc(linkC(m))}">${esc(t('openCert'))}</a></section>` : ''}
+      ${cert === 'waiting' ? `<section class="todo"><h2>${esc(t('nextC'))}</h2><p>${esc(t('nextCLead'))}</p><p class="note">${esc(t('cRule'))}</p>${UI.medAnswers(e.q, e.box, c.reasons.some(x => x.code === '年齢'))}<a class="btn wide" href="assets/cert-sample-full.jpg?v=1223" target="_blank" rel="noopener">${esc(t('medPdf'))}</a><button type="button" class="btn line wide" data-act="copyC">${esc(t('copyC'))}</button><a class="btn line wide" href="${esc(linkC(m))}">${esc(t('openCert'))}</a></section>` : ''}
       ${cert === 'received' ? `<p class="sample">${esc(t('cDone'))}</p>` : cert === 'ok' ? `<p class="sample">${esc(t('cOk'))}</p>` : cert === 'ng' ? `<p class="sample">${esc(t('cNg'))}</p>` : ''}
       <button type="button" class="btn line wide" data-act="pdf">${esc(t('pdf'))}</button><button type="button" class="link center" data-act="top">${esc(t('backRoster'))}</button></main>`;
   }
@@ -192,7 +192,7 @@
       busy = false; open(m);
     } catch (e) {
       busy = false; render(true);
-      UI.toast(e.code === 'full' ? t('full') : e.code === 'not_eligible' ? ngText(e.data.reason) : e.code === 'closed' ? t('closed') : e.code === 'cancelled' ? t('cancelled') : e.code === 'network' ? t('netErr') : t('sendErr'));
+      UI.toast(e.code === 'full' ? t('fullNg') : e.code === 'not_eligible' ? ngText(e.data.reason) : e.code === 'closed' ? t('closed') : e.code === 'cancelled' ? t('cancelled') : e.code === 'network' ? t('netErr') : t('sendErr'));
     }
   }
   function submit() {

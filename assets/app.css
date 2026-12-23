@@ -35,6 +35,7 @@ button{cursor:pointer}button:disabled{cursor:default}
 .tag.ok{background:var(--okbg);color:var(--ok)}.tag.none,.tag.k-none,.tag.k-ng{background:var(--redbg);color:var(--red)}.tag.k-guardian,.tag.k-cert,.tag.k-received{background:var(--warnbg);color:var(--warn)}
 #toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,16px);background:var(--ink);color:#fff;font-size:15px;padding:10px 20px;border-radius:8px;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100vw - 32px);z-index:9}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#copybox{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}#copybox>div{background:#fff;border-radius:10px;padding:16px;width:100%;max-width:420px}#copybox textarea{width:100%;font-size:14px;margin:8px 0 12px;box-sizing:border-box}
 
 /* 名簿 */
 .trip{background:var(--deep);color:#fff;padding:18px 16px 24px}

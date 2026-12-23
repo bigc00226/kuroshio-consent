@@ -29,14 +29,22 @@
     let el = $('#toast');
     if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
     el.textContent = msg; el.classList.add('on');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2200);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), Math.max(2200, msg.length * 110));
   }
+  // コピーできなかったとき（LINE・WeChat の中のブラウザなど）は、文面を表示して長押しでコピーしてもらう
   async function copy(text, done) {
-    try { await navigator.clipboard.writeText(text); } catch (e) {
-      const a = document.createElement('textarea'); a.value = text; a.className = 'offscreen'; document.body.append(a); a.select();
-      try { document.execCommand('copy'); } catch (e2) { /* 手動でコピーしてもらう */ } a.remove();
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+      const a = document.createElement('textarea'); a.value = text; a.className = 'offscreen'; a.setAttribute('readonly', ''); document.body.append(a); a.select(); a.setSelectionRange(0, text.length);
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } a.remove();
     }
-    toast(done || t('copied'));
+    if (ok) return toast(done || t('copied'));
+    let box = $('#copybox');
+    if (!box) { box = document.createElement('div'); box.id = 'copybox'; box.setAttribute('role', 'dialog'); document.body.append(box); }
+    box.innerHTML = `<div><p>${esc(t('copyManual'))}</p><textarea readonly rows="6"></textarea><button type="button" class="btn wide">${esc(t('closeBox'))}</button></div>`;
+    $('textarea', box).value = text;
+    $('button', box).onclick = () => box.remove();
+    $('textarea', box).focus(); $('textarea', box).select();
   }
 
   const url = (page, params, hash) => { const u = new URL(page, location.href); u.search = new URLSearchParams(params).toString(); u.hash = hash || ''; return u.href; };

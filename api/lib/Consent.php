@@ -5,6 +5,12 @@ final class Consent
 {
     const PROFILE_TEXT = ['name', 'roma', 'birth', 'blood', 'postal', 'address', 'tel', 'mobile', 'email', 'emName', 'emTel', 'emRel', 'health', 'org', 'level', 'lastDive', 'flight'];
     const PROFILE_LIST = ['anx', 'improve', 'future'];
+    // 選択肢の値（js/i18n.js の OPT と同じ）。これ以外の値は受け取らない
+    const OPT_CODES = [
+        'anx' => ['ear', 'seasick', 'breath', 'nervous', 'period'],
+        'improve' => ['all', 'gear', 'buoyancy', 'bc', 'boat', 'drift'],
+        'future' => ['adv', 'deep', 'drift', 'boat', 'night'],
+    ];
     // card：ライセンスあり（団体はカードの写真で確認するので選ばせない）。PADI などは以前の形の提出用
     const ORGS = ['none', 'card', 'PADI', 'NAUI', 'CMAS', 'SSI', 'BSAC'];
     const BLOOD = ['A', 'B', 'O', 'AB', '?'];
@@ -88,9 +94,13 @@ final class Consent
         foreach (self::PROFILE_LIST as $k) {
             $v = $p[$k] ?? [];
             if (!is_array($v)) return null;
-            $out[$k] = array_values(array_slice(array_filter($v, 'is_string'), 0, 10));
+            $codes = self::OPT_CODES[$k];
+            $out[$k] = array_values(array_unique(array_filter($v, function ($x) use ($codes) { return is_string($x) && in_array($x, $codes, true); })));
         }
         $out['roma'] = mb_strtoupper($out['roma']);
+        // 氏名の列は 120 文字まで
+        $out['name'] = mb_substr($out['name'], 0, 120);
+        $out['roma'] = mb_substr($out['roma'], 0, 120);
         foreach (['name', 'roma', 'address', 'mobile', 'emName', 'emTel', 'emRel', 'flight'] as $k) {
             if ($out[$k] === '') return null;
         }
@@ -202,10 +212,13 @@ final class Consent
     public static function participantByLink(string $table, $k): ?array
     {
         if (!App::isKey($k) || !in_array($table, ['guardian_links', 'cert_links'], true)) return null;
-        $st = App::db()->prepare("SELECT p.*, l.expires_at AS link_expires, l.id AS link_id" . ($table === 'guardian_links' ? ', l.used_at AS link_used' : '') .
-            " FROM $table l JOIN participants p ON p.id = l.participant_id WHERE l.url_key = ? AND p.deleted_at IS NULL");
+        $st = App::db()->prepare("SELECT p.*, l.expires_at AS link_expires, l.id AS link_id, b.date AS link_b_date" . ($table === 'guardian_links' ? ', l.used_at AS link_used' : '') .
+            " FROM $table l JOIN participants p ON p.id = l.participant_id JOIN bookings b ON b.id = p.booking_id WHERE l.url_key = ? AND p.deleted_at IS NULL");
         $st->execute([$k]);
         $p = $st->fetch();
-        return $p ?: null;
+        if (!$p) return null;
+        // 予約の日付が変わったときも、今の参加日の翌日まで使えるようにする
+        $p['link_expires'] = self::linkExpiry(['date' => $p['link_b_date']]);
+        return $p;
     }
 }

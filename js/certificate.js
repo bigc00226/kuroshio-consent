@@ -15,7 +15,7 @@
       return;
     }
     const c = r && Store.check(r.m, r.b), st = c && c.cert;
-    const pdf = `<a class="btn line wide" href="assets/cert-sample-full.jpg?v=1222" target="_blank" rel="noopener">${esc(t('medPdf'))}</a>`;
+    const pdf = `<a class="btn line wide" href="assets/cert-sample-full.jpg?v=1223" target="_blank" rel="noopener">${esc(t('medPdf'))}</a>`;
     app.innerHTML = UI.header() + `<main class="wrap form"><h1>${esc(t('cTitle'))}</h1>${!r ? `<p>${esc(t('notFound'))}</p>`
       : `<dl class="sum"><div><dt>${esc(t('gFor'))}</dt><dd>${esc(e.p.name)}　${esc(e.p.roma)}</dd></div></dl>${!st ? `<p class="sample">${esc(t('cNone'))}</p>`
         : st === 'waiting' ? `<p>${esc(t('cLead'))}</p><p class="note">${esc(t('due', { d: UI.day(r.b.date) }))}</p><h2>${esc(t('medSummary'))}</h2>${UI.medAnswers(e.q, e.box, Rules.assess({ birth: e.p.birth, date: r.b.date, course: r.b.course }).certByAge)}${pdf}

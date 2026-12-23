@@ -73,18 +73,19 @@ final class Staff
         $st = $db->prepare('SELECT * FROM staff WHERE login = ?');
         $st->execute([$login]);
         $s = $st->fetch();
-        if ($s && $s['locked_until'] && $s['locked_until'] > App::now()) {
-            App::log('login_locked', 'staff:' . $s['id'], App::ip());
+        // ロックは接続元（IP）ごと：ほかの人がまちがえても、お店のスタッフはログインできる
+        //   この接続元で、最後にログインできたあと、15分以内に5回まちがえたら15分ロック
+        $ip = App::ip();
+        $st = $db->prepare("SELECT COUNT(*) FROM logs WHERE action = 'login_fail' AND detail LIKE ? AND at > NOW() - INTERVAL " . self::LOCK_MIN . " MINUTE
+            AND id > (SELECT COALESCE(MAX(x.id), 0) FROM (SELECT id FROM logs WHERE action = 'login' AND detail = ?) x)");
+        $st->execute(['% ' . $ip, $ip]);
+        if ((int)$st->fetchColumn() >= self::MAX_FAIL) {
+            App::log('login_locked', $s ? 'staff:' . $s['id'] : null, $ip);
             App::fail('locked', 429);
         }
         if (!$s || !password_verify($pass, $s['pass_hash'])) {
             usleep(400000);
-            if ($s) {
-                $n = (int)$s['failed_count'] + 1;
-                $lock = $n >= self::MAX_FAIL ? date('Y-m-d H:i:s', time() + self::LOCK_MIN * 60) : null;
-                $db->prepare('UPDATE staff SET failed_count = ?, locked_until = ? WHERE id = ?')->execute([$lock ? 0 : $n, $lock, $s['id']]);
-            }
-            App::log('login_fail', $s ? 'staff:' . $s['id'] : null, mb_substr($login, 0, 60) . ' ' . App::ip());
+            App::log('login_fail', $s ? 'staff:' . $s['id'] : null, mb_substr(str_replace(' ', '_', $login), 0, 60) . ' ' . $ip);
             App::fail('bad_login', 401);
         }
         if (password_needs_rehash($s['pass_hash'], PASSWORD_DEFAULT)) {

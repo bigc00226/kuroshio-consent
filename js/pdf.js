@@ -6,7 +6,7 @@
   const SIGN_FONT = '"BiauKai","Kaiti TC","STKaiti","DFKai-SB","KaiTi","Yu Mincho",cursive';
   const K = 4; // 画像の精細さ（PDFの1ポイントあたりの画素数）
   const cache = {};
-  const file = async name => (cache[name] = cache[name] || await fetch(`forms/${name}.pdf`).then(r => { if (!r.ok) throw new Error('form ' + r.status); return r.arrayBuffer(); }));
+  const file = async name => (cache[name] = cache[name] || await fetch(`forms/${name}.pdf?v=1223`).then(r => { if (!r.ok) throw new Error('form ' + r.status); return r.arrayBuffer(); }));
   const dmy = iso => { const d = iso.slice(0, 10).split('-'); return `${d[2]}/${d[1]}/${d[0]}`; };
   const jst = iso => new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Tokyo' });
 

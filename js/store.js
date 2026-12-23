@@ -91,7 +91,8 @@
   }
 
   const norm = s => String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
-  const booking = (db, ref) => db.bookings.find(b => norm(b.ref) && norm(b.ref) === norm(ref)) || null;
+  // 同じ番号を先に探す（M-1 と M1 のように、記号だけ違う番号があっても取り違えない）
+  const booking = (db, ref) => db.bookings.find(b => b.ref === ref) || db.bookings.find(b => norm(b.ref) && norm(b.ref) === norm(ref)) || null;
   const member = (b, id) => (b && b.members.find(m => m.id === id)) || null;
 
   // 医師の診断が必要になる回答だけを取り出します（用紙の＊印）

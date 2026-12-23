@@ -136,6 +136,7 @@ final class Rezio
                 $pax = max($d['pax'], Consent::activeCount((int)$b['id']));
                 $db->prepare('UPDATE bookings SET product_name = ?, option_name = ?, menu_kind = ?, date = ?, time = ?, pax = ?, leader_name = ?, leader_email = ?, leader_tel = ?, status = ?, rezio_status = ?, synced_at = NOW(), rezio_hash = ? WHERE id = ?')
                     ->execute([$product, mb_substr($d['option'], 0, 200) ?: null, $kind, $o['sessionStartDate'], $time, $pax, mb_substr($leader, 0, 120) ?: $b['leader_name'], $d['email'] ?: $b['leader_email'], $d['tel'] ?: $b['leader_tel'], $status, (int)($o['orderStatus'] ?? 0), $hash, $b['id']]);
+                if ($o['sessionStartDate'] !== $b['date'] || $kind !== $b['menu_kind']) Consent::reassess((int)$b['id']);
                 if ($status === 'cancelled' && $b['status'] !== 'cancelled') $res['cancelled']++;
                 else $res['updated']++;
             }

@@ -41,7 +41,24 @@
     const k = { loading: 'loading', notfound: 'notFound', cancelled: 'cancelled', closed: 'closed', error: 'netErr' }[state];
     return `<main class="wrap"><h1>${esc(t('title'))}</h1><p ${state === 'loading' ? 'class="note"' : 'class="sample"'}>${esc(t(k))}</p>${state === 'error' ? `<button type="button" class="btn wide" data-act="reload">${esc(t('retry'))}</button>` : ''}</main>`;
   }
-  function start(resume) { const d = resume && readDraft(); if (d) Object.assign(S, d); else fresh(); S.m = null; S.view = 'form'; render(); }
+  // 下書きは前の版で保存されたものでも読めるように、足りない項目を補う
+  function start(resume) {
+    const d = resume && readDraft(); fresh();
+    if (d && typeof d === 'object') {
+      S.p = Object.assign(Store.blankProfile(), d.p || {}); ['anx', 'improve', 'future'].forEach(k => { if (!Array.isArray(S.p[k])) S.p[k] = []; });
+      if (Array.isArray(d.q) && d.q.length === 10) S.q = d.q;
+      S.box = Object.assign(Store.blankBoxes(null), d.box || {}); S.sig = d.sig || ''; S.lic = d.lic || ''; S.signed = d.signed || {};
+      S.g = Object.assign({ mode: '', name: '', rel: '', sig: '', read: {} }, d.g || {}); S.g.read = S.g.read || {}; S.step = +d.step || 0;
+    }
+    S.m = null; S.view = 'form'; render();
+    try { history.pushState({ form: 1 }, ''); } catch (e) { /* 古いブラウザ */ }
+  }
+  // スマートフォンの「戻る」で、ページを離れずに1つ前の手順へ
+  window.addEventListener('popstate', () => {
+    if (S.view !== 'form' || busy) return;
+    if (S.step) { S.step--; saveDraft(); render(); } else { S.view = 'top'; render(); return; }
+    try { history.pushState({ form: 1 }, ''); } catch (e) { /* 古いブラウザ */ }
+  });
   const saveDraft = () => { if (S.view === 'form') try { localStorage.setItem(draftKey(), JSON.stringify({ p: S.p, q: S.q, box: S.box, sig: S.sig, lic: S.lic, signed: S.signed, g: S.g, step: S.step })); } catch (e) { /* 保存できないブラウザ */ } };
 
   // ---- 予約のページ ----  同行者には人数だけを見せ、名前や病歴は出しません

@@ -183,6 +183,7 @@ if ($a === 'booking_edit' && $m === 'POST') {
     if ($o['pax'] < Consent::activeCount((int)$b['id'])) App::fail('pax', 422);
     $db->prepare('UPDATE bookings SET date = ?, time = ?, pax = ?, leader_name = ?, product_name = ?, status = ? WHERE id = ?')
         ->execute([$o['date'], $o['time'], $o['pax'], $o['leader'], $o['menu'] !== '' ? $o['menu'] : $b['product_name'], $status, $b['id']]);
+    if ($o['date'] !== $b['date']) Consent::reassess((int)$b['id']);
     $log('booking_edit', 'booking:' . $b['id'], $b['ref'] . ' ' . $status);
     App::json(['ok' => true]);
 }

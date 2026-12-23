@@ -209,6 +209,35 @@ final class Consent
         return 'data:' . $mime . ';base64,' . base64_encode($bin);
     }
 
+    // 参加日やメニューが変わったときに、提出済みの方の年齢と診断書の要否を今の予約で決め直す
+    //   新しく診断書が必要になった方には、診断書を送るリンクを作る（ご案内メールは自動メールの設定に従う）
+    public static function reassess(int $bid): void
+    {
+        $b = self::bookingById($bid);
+        if (!$b) return;
+        $db = App::db();
+        $st = $db->prepare("SELECT p.*, (SELECT COUNT(*) FROM cert_links l WHERE l.participant_id = p.id) AS has_link FROM participants p WHERE p.booking_id = ? AND p.status = 'active' AND p.deleted_at IS NULL");
+        $st->execute([$bid]);
+        foreach ($st->fetchAll() as $p) {
+            $m = json_decode((string)$p['medical_json'], true) ?: [];
+            $a = Rules::assess(['birth' => $p['birth'], 'date' => $b['date'], 'course' => self::course($b), 'q' => $m['q'] ?? [], 'box' => $m['box'] ?? []]);
+            $cs = $p['cert_status'];
+            if ($a['doctor'] && $cs === 'none') $cs = 'waiting';
+            if (!$a['doctor'] && $cs === 'waiting') $cs = 'none';
+            $need = $cs !== 'none' ? 1 : 0; // 受け取った診断書の記録は残す
+            $reasons = $a['reasons'] ? mb_substr(implode(',', $a['reasons']), 0, 200) : null;
+            $minor = $a['minor'] ? 1 : 0;
+            if ((int)$a['age'] !== (int)$p['age'] || $need !== (int)$p['needs_cert'] || $cs !== $p['cert_status'] || $reasons !== $p['cert_reasons'] || $minor !== (int)$p['is_minor']) {
+                $db->prepare('UPDATE participants SET age = ?, is_minor = ?, needs_cert = ?, cert_status = ?, cert_reasons = ? WHERE id = ?')
+                    ->execute([$a['age'], $minor, $need, $cs, $reasons, $p['id']]);
+                App::log('reassess', 'participant:' . $p['id'], "age {$p['age']}->{$a['age']} cert {$p['cert_status']}->$cs");
+            }
+            if ($need && !(int)$p['has_link']) {
+                $db->prepare('INSERT INTO cert_links (participant_id, url_key, expires_at) VALUES (?, ?, ?)')->execute([$p['id'], App::key(), self::linkExpiry($b)]);
+            }
+        }
+    }
+
     public static function participantByLink(string $table, $k): ?array
     {
         if (!App::isKey($k) || !in_array($table, ['guardian_links', 'cert_links'], true)) return null;

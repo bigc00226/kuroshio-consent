@@ -19,7 +19,7 @@
     app.innerHTML = UI.header() + `<main class="wrap form"><h1>${esc(t('cTitle'))}</h1>${!r ? `<p>${esc(t('notFound'))}</p>`
       : `<dl class="sum"><div><dt>${esc(t('gFor'))}</dt><dd>${esc(e.p.name)}　${esc(e.p.roma)}</dd></div></dl>${!st ? `<p class="sample">${esc(t('cNone'))}</p>`
         : st === 'waiting' ? `<p>${esc(t('cLead'))}</p><p class="note">${esc(t('due', { d: UI.day(r.b.date) }))}</p><h2>${esc(t('medSummary'))}</h2>${UI.medAnswers(e.q, e.box, Rules.assess({ birth: e.p.birth, date: r.b.date, course: r.b.course }).certByAge)}${pdf}
-          <h2>${esc(t('cRuleTitle'))}</h2><p>${esc(t('cRule'))}</p><figure class="cs"><img src="assets/cert-sample.jpg" alt="${esc(t('cRuleCap'))}"><figcaption>${esc(t('cRuleCap'))}</figcaption></figure>
+          <h2>${esc(t('cRuleTitle'))}</h2><p>${esc(t('cRule'))}</p><figure class="cs"><img src="assets/cert-sample.jpg?v=1223" alt="${esc(t('cRuleCap'))}"><figcaption>${esc(t('cRuleCap'))}</figcaption></figure>
           <label class="drop ${photo ? 'has' : ''}" data-f="photo">${photo ? `<img src="${photo}" alt="">` : ''}<span>${esc(t('cPick'))}</span><input type="file" accept="image/*" id="photo"></label>
           <button type="button" class="btn wide" data-act="send" ${photo && !busy ? '' : 'disabled'}>${esc(t(busy ? 'sending' : 'cSend'))}</button>`
           : `<p class="sample">${esc(t({ received: 'cDone', ok: 'cOk', ng: 'cNg' }[st]))}</p>${e.cert.photo ? `<img class="photo" src="${e.cert.photo}" alt="${esc(t('cTitle'))}">` : ''}${r.local || Api.ON ? '' : `<p class="note">${esc(t('otherPhone'))}</p>`}`}`}</main>`;
